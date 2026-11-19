@@ -17,6 +17,7 @@ import numpy as np
 from models import MLP1, TransformerDenoiser,WrappedModel
 from model import Transformer
 from dna_model import CNNModel
+from torch.nn.modules import Module
 import hydra
 from omegaconf import DictConfig, OmegaConf
 
@@ -46,13 +47,27 @@ def main(cfg: DictConfig):
         #torch.backends.cudnn.deterministic = True
         #torch.backends.cudnn.benchmark = False        
 
-    set_seed(2)
+    set_seed(5)
 
     scheduler = PolynomialConvexScheduler(n=2)
     path = MixtureDiscreteProbPath(scheduler=scheduler)
     #class WrappedModel(ModelWrapper):
     #    def forward(self, x: torch.Tensor, t: torch.Tensor, **extras):
     #        return torch.softmax(self.model(x, t), dim=-1)
+
+    class WrappedModel1(ModelWrapper):
+        def __init__(self, model: Module):
+            super().__init__(model)
+            self.nfe_counter = 0
+
+        @staticmethod
+        def cfg_schedule(t, s_max):
+            return s_max * t[0]
+
+        def forward(self, x: torch.Tensor, t: torch.Tensor):
+            with torch.amp.autocast(device_type=device), torch.no_grad():
+                uncond_logits = self.model(x, t,cls=0)
+                return torch.softmax(uncond_logits, dim=-1)
 
     if cfg.source_distribution == "uniform":
         added_token = 0
@@ -66,7 +81,7 @@ def main(cfg: DictConfig):
     cfg.model.vocab_size += added_token
     seq_length=cfg.dataset.seq_length 
         
-    checkpoint_path = "/home/hmuhammad/flow/checkpoints/uncond_masked_deepmel_epoch_20.pth"
+    checkpoint_path = "/home/hmuhammad/flow/checkpoints/melbig_transformer_best.pth"
     checkpoint = torch.load(checkpoint_path, map_location=torch.device(device),weights_only=False)
 
     # 2. Initialize your model architecture first (must match original)
@@ -77,7 +92,7 @@ def main(cfg: DictConfig):
     if cfg.model.name == "CNN":
         probability_denoiser = CNNModel(vocab_size=cfg.model.vocab_size,hidden_dim=cfg.model.hidden_dim,num_cnn_stacks=cfg.model.num_cnn_stacks,p_dropout=0,num_classes=cfg.dataset.num_classes,cls_free_guidance=cfg.train.classifier_free_guidance).to(device)
     if cfg.model.name == "Transformer":
-        probability_denoiser = Transformer(vocab_size=cfg.model.vocab_size,masked=cfg.model.masked,hidden_size=cfg.model.hidden_dim,dropout=cfg.model.p_dropout,n_blocks=cfg.model.n_blocks,cond_dim=cfg.model.cond_dim,n_heads=cfg.model.n_heads).to(device)
+        probability_denoiser = Transformer(vocab_size=cfg.model.vocab_size,hidden_size=cfg.model.hidden_dim,dropout=cfg.model.p_dropout,n_blocks=cfg.model.n_blocks,cond_dim=cfg.model.cond_dim,n_heads=cfg.model.n_heads).to(device)
     #probability_denoiser = Transformer(vocab_size=4,masked=False,hidden_size=128,dropout=0.1,n_blocks=8,cond_dim=128,n_heads=8).to(device)
     # 3. Load the state dict
     #probability_denoiser = nn.DataParallel(probability_denoiser)
@@ -85,47 +100,89 @@ def main(cfg: DictConfig):
     print(probability_denoiser)
     probability_denoiser.eval()  # Set to evaluation mode
 
-    wrapped_probability_denoiser = WrappedModel(probability_denoiser)
+    wrapped_probability_denoiser = WrappedModel1(probability_denoiser)
     solver = MixtureDiscreteEulerSolver(model=wrapped_probability_denoiser, path=path, vocabulary_size=cfg.model.vocab_size)
     nfe = 100
     step_size = 1 / nfe
 
     safe_sampling = True
     n_samples = 10000
+    batch_size = 1000
     dim = seq_length
-    epsilon=1e-3
+    epsilon = 1e-3
 
-    if cfg.source_distribution == "uniform":
-        x_init = torch.randint(size=(n_samples, dim), high=cfg.model.vocab_size, device=device)
-    elif cfg.source_distribution == "mask":
-        x_init = (torch.zeros(size=(n_samples, dim),device=device) + mask_token).long()  
-
-
-    y = torch.ones(n_samples,dtype=int,device=device)*0 # labels, 0 is for null class
     n_plots = 9
-    linspace_to_plot = torch.linspace(0,  1 - epsilon, n_plots)
+    linspace_to_plot = torch.linspace(0, 1 - epsilon, n_plots)
 
-    sol = solver.sample(x_init=x_init,
-                        step_size=step_size,
-                        verbose=True,
-                        return_intermediates=True,
-                        time_grid=linspace_to_plot,
-                        label=y,
-                        cfg_scale=3)
-    print(sol.shape) # [sampling_steps, n_samples, seq_length]
-    final_seqs=sol[-1].cpu().numpy()
-    np.save("output_samples/mel_uncond_masked_20_100.npy",final_seqs)
-    # Assuming sol is your tensor with shape [9, 2, 500]
-    last_generation = sol[-1, 2]  # Gets last timestep (-1), first sample (0)
-    last_generation = last_generation.cpu().numpy()
-    decoded_text = []
-    # Load tokenizer and decode
-    order = {"A": 0, "C": 1, "G": 2, "T": 3}
-    decode = {0: 'A', 1: "C", 2: "G", 3: "T"}
-    for i in last_generation:
-        decoded_text.append(decode[i])
-    print("Last generated sequence (first sample):")
-    print(decoded_text)
+    all_intermediates = []
+
+    for start in range(0, n_samples, batch_size):
+
+        end = min(start + batch_size, n_samples)
+        current_batch = end - start
+
+        print(f"Generating sequences {start} to {end}...")
+
+        if cfg.source_distribution == "uniform":
+            x_init = torch.randint(
+                0,
+                cfg.model.vocab_size,
+                (current_batch, dim),
+                device=device
+            ).long()
+
+        elif cfg.source_distribution == "mask":
+            x_init = torch.full(
+                (current_batch, dim),
+                mask_token,
+                dtype=torch.long,
+                device=device
+            )
+
+        sol_batch = solver.sample(
+            x_init=x_init,
+            step_size=step_size,
+            verbose=True,
+            return_intermediates=True,
+            time_grid=linspace_to_plot
+        )
+
+        # Move results to CPU immediately to free GPU memory
+        all_intermediates.append(sol_batch.cpu())
+
+        del x_init, sol_batch
+
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+    # Concatenate batches along the sample dimension
+    sol = torch.cat(all_intermediates, dim=1)
+
+    print("Final generated tensor shape:", sol.shape)
+
+    final_seqs = sol[-1].numpy()
+
+    os.makedirs("output_samples", exist_ok=True)
+
+    np.save(
+        "output_samples/mels_transformer_uncond_masked.npy",
+        final_seqs
+    )
+
+    # Decode one generated sequence
+    last_generation = sol[-1, 2].numpy()
+
+    decode = {
+        0: "A",
+        1: "C",
+        2: "G",
+        3: "T"
+    }
+
+    decoded_text = [decode[int(i)] for i in last_generation]
+
+    print("Last generated sequence:")
+    print("".join(decoded_text))
 
 if __name__ == "__main__":
     main()

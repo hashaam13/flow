@@ -19,7 +19,7 @@ import torch.nn.functional as F
 from einops import rearrange
 from omegaconf import OmegaConf
 from omegaconf.dictconfig import DictConfig
-
+from torch.backends.cuda import sdp_kernel
 from torch import nn, Tensor
 
 from . import rotary
@@ -166,8 +166,12 @@ class DDiTBlock(nn.Module):
             ).to(original_dtype)
 
         q, k, v = (item.transpose(1, 2) for item in (q, k, v))
-
-        x = F.scaled_dot_product_attention(query=q, key=k, value=v)
+        with sdp_kernel(
+            enable_flash=False,
+            enable_math=False,
+            enable_mem_efficient=True
+        ):
+            x = F.scaled_dot_product_attention(query=q, key=k, value=v)
         x = rearrange(x, "b h s d -> b s (h d)", b=batch_size)
         x = bias_dropout_add_scale(
             x=self.attn_out(x),
@@ -208,13 +212,11 @@ class DDitFinalLayer(nn.Module):
 
 
 class Transformer(nn.Module):
-    def __init__(self, vocab_size: int, masked: bool,hidden_size,cond_dim,n_heads,n_blocks,dropout):
+    def __init__(self, vocab_size: int, hidden_size,cond_dim,n_heads,n_blocks,dropout):
         super().__init__()
         self.vocab_size = vocab_size
 
-        add_token = 1 if masked else 0
-
-        self.vocab_embed = nn.Embedding(self.vocab_size + add_token, hidden_size)
+        self.vocab_embed = nn.Embedding(self.vocab_size, hidden_size)
 
         self.time_embedding = TimestepEmbedder(hidden_size=cond_dim)
         self.rotary_emb = rotary.Rotary(dim=hidden_size // n_heads)
@@ -233,17 +235,17 @@ class Transformer(nn.Module):
 
         self.output_layer = DDitFinalLayer(
             hidden_size=hidden_size,
-            out_channels=vocab_size + add_token,
+            out_channels=vocab_size,
             cond_dim=cond_dim,
         )
 
-    def forward(self, x_t: Tensor, time: Tensor) -> Tensor:
-        x = self.vocab_embed(x_t)
-        c = F.silu(self.time_embedding(time=time))
+    def forward(self, x: Tensor, t: Tensor,cls) -> Tensor:
+        x = self.vocab_embed(x)
+        c = F.silu(self.time_embedding(time=t))
 
         rotary_cos_sin = self.rotary_emb(x=x)
 
-        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+        with torch.amp.autocast("cuda", dtype=torch.float16):
             for i in range(len(self.blocks)):
                 x = self.blocks[i](x=x, rotary_cos_sin=rotary_cos_sin, c=c)
 

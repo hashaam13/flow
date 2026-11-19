@@ -1,222 +1,532 @@
+
 import torch
 import copy
 import time
 import os
-import json
-from datetime import datetime
 import pickle
-from torch import nn, Tensor
-import matplotlib.pyplot as plt
-from matplotlib import cm
-import torch.nn as nn
-import torch.optim as optim
-from torch.utils.data import DataLoader,Dataset
 import math
 import numpy as np
-from models import MLP1,TransformerDenoiser
+import matplotlib.pyplot as plt
+
+from datetime import datetime
+from torch import nn
+from torch.utils.data import DataLoader, Dataset
+from torch.optim import AdamW
+
+from model.transformer_cond import Transformer
 from dna_model import CNNModel
-from model import Transformer
+from models import MLP1, TransformerDenoiser
+
 import hydra
 from omegaconf import DictConfig, OmegaConf
 
-
-
-# flow_matching
 from flow_matching.path import MixtureDiscreteProbPath
 from flow_matching.path.scheduler import PolynomialConvexScheduler
-from flow_matching.solver import MixtureDiscreteEulerSolver
-from flow_matching.utils import ModelWrapper
 from flow_matching.loss import MixturePathGeneralizedKL
 from torch.nn.parallel import DataParallel
 
+
+def check_finite(name, tensor, epoch, batch):
+    """Stop training when a forward-pass tensor becomes non-finite."""
+    if not torch.isfinite(tensor).all():
+        nan_count = torch.isnan(tensor).sum().item()
+        inf_count = torch.isinf(tensor).sum().item()
+
+        raise FloatingPointError(
+            f"\nNon-finite tensor detected!\n"
+            f"Tensor: {name}\n"
+            f"Epoch: {epoch}, Batch: {batch}\n"
+            f"NaNs: {nan_count}, Infs: {inf_count}\n"
+        )
+
+
 @hydra.main(version_base=None, config_path="configs", config_name="config")
 def main(cfg: DictConfig):
+
     print(OmegaConf.to_yaml(cfg))
-    if torch.cuda.is_available():
-        device='cuda:0'
-        print("Using gpu")
-    else:
-        device='cpu'
-        print("using cpu")
+
+    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    print(f"Using device: {device}")
+
     torch.manual_seed(cfg.seed)
     np.random.seed(cfg.seed)
+
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(cfg.seed)
+
     save_dir = cfg.train.save_dir
+    os.makedirs(save_dir, exist_ok=True)
 
+    checkpoint_dir = "checkpoints"
+    os.makedirs(checkpoint_dir, exist_ok=True)
 
-    # Load vocabulary (with full path)
-    # 2 enhancer datasets, DeepFlyBrain_data.pkl and DeepMEL2_data.pkl 
-    with open(cfg.dataset.path, "rb") as f:            
-        data = pickle.load(f)                                #dict with keys:['train_data','y_train','valid_data','y_valid','test_data', 'y_test']
-    train_data = data['train_data']
-    print(train_data.shape)                          #numpy array (83726, 500, 4) for DeepFlyBrain data, (70892, 500, 4) for DeepMEL2 data
-    y_train = data['y_train']                                #numpy array (83726, 81) for DeepFlyBrain data, (70892, 47) for DeepMEL2 data,
+    # --------------------------------------------------
+    # Load dataset
+    # --------------------------------------------------
 
-    test_data = data['test_data']
-    #print(test_data[0])
+    with open(cfg.dataset.path, "rb") as f:
+        data = pickle.load(f)
 
+    train_data = data["train_data"]
+    y_train = data["y_train"]
 
-    seqs = torch.argmax(torch.from_numpy(copy.deepcopy(train_data)), dim=-1) #numpy array (83726, 500)
-    clss = torch.argmax(torch.from_numpy(copy.deepcopy(y_train)), dim=-1 ) + 1 #numpy array (83726)
+    print("Training data shape:", train_data.shape)
+
+    seqs = torch.argmax(
+        torch.from_numpy(copy.deepcopy(train_data)),
+        dim=-1
+    ).long()
+
+    clss = torch.argmax(
+        torch.from_numpy(copy.deepcopy(y_train)),
+        dim=-1
+    ).long() + 1
 
     class SequenceDataset(Dataset):
+
         def __init__(self, sequences, labels):
             self.sequences = sequences
             self.labels = labels
-            
+
         def __len__(self):
             return len(self.sequences)
-        
+
         def __getitem__(self, idx):
             return self.sequences[idx], self.labels[idx]
-        
-    def get_masked_classes(clss, cfg_drop_prob=0.3):
-        mask = torch.rand_like(clss.float()) > cfg_drop_prob  # 1=keep, 0=drop
-        return clss * mask.long()  # Keeps original class or sets to 0 (unconditional)
 
-    dataset = SequenceDataset(seqs, clss) # create dataset
+    dataset = SequenceDataset(seqs, clss)
+
+    dataloader = DataLoader(
+        dataset,
+        batch_size=cfg.train.batch_size,
+        shuffle=True,
+        num_workers=1,
+        pin_memory=(device.type == "cuda"),
+        drop_last=False
+    )
+
+    # --------------------------------------------------
+    # Configuration
+    # --------------------------------------------------
+
     batch_size = cfg.train.batch_size
     epsilon = cfg.epsilon
-    seq_length=cfg.dataset.seq_length
-    lr=cfg.train.lr # 5e-4
-    epochs=cfg.train.epochs # 918 for flybrain,1084 for deeplMEL2
-    warmup=cfg.train.warmup
+    lr = float(cfg.train.lr)
+    epochs = cfg.train.epochs
+    warmup = cfg.train.warmup
     clip_grad = cfg.train.clip_grad
 
-    # instantiate a convex path object
+    # --------------------------------------------------
+    # Flow matching path and loss
+    # --------------------------------------------------
+
     scheduler = PolynomialConvexScheduler(n=2)
     path = MixtureDiscreteProbPath(scheduler=scheduler)
 
-    #loss function
     loss_fn = MixturePathGeneralizedKL(path=path)
 
+    # --------------------------------------------------
+    # Source distribution
+    # --------------------------------------------------
 
     if cfg.source_distribution == "uniform":
         added_token = 0
+        mask_token = None
+
     elif cfg.source_distribution == "mask":
-        mask_token = cfg.model.vocab_size  # tokens starting from zero
+        mask_token = cfg.model.vocab_size
         added_token = 1
-        print("masked source distribution")
+        print("Masked source distribution")
+
     else:
         raise NotImplementedError
-        
-    # additional mask token
-    cfg.model.vocab_size += added_token
 
-    #probability_denoiser = MLP1(input_dim=vocab_size, time_dim=1, hidden_dim=hidden_dim, length=seq_length).to(device)
-    #probability_denoiser = TransformerDenoiser(vocab_size=vocab_size,seq_length=seq_length,d_model=256,nhead=8, num_layers=8).to(device)
+    vocab_size = cfg.model.vocab_size + added_token
+
+    # --------------------------------------------------
+    # Model
+    # --------------------------------------------------
+
     if cfg.model.name == "CNN":
-        probability_denoiser = CNNModel(vocab_size=cfg.model.vocab_size,hidden_dim=cfg.model.hidden_dim,num_cnn_stacks=cfg.model.num_cnn_stacks,p_dropout=cfg.model.p_dropout,num_classes=cfg.dataset.num_classes,cls_free_guidance=cfg.train.classifier_free_guidance).to(device)
-    if cfg.model.name == "Transformer":
-        probability_denoiser = Transformer(vocab_size=cfg.model.vocab_size,masked=cfg.model.masked,hidden_size=cfg.model.hidden_dim,dropout=cfg.model.p_dropout,n_blocks=cfg.model.n_blocks,cond_dim=cfg.model.cond_dim,n_heads=cfg.model.n_heads).to(device)
-    #probability_denoiser = Transformer(vocab_size=4,masked=False,hidden_size=128,dropout=0.1,n_blocks=8,cond_dim=128,n_heads=8).to(device)
-    total_params = sum(p.numel() for p in probability_denoiser.parameters())
-    trainable_params = sum(p.numel() for p in probability_denoiser.parameters() if p.requires_grad)
+
+        probability_denoiser = CNNModel(
+            vocab_size=vocab_size,
+            hidden_dim=cfg.model.hidden_dim,
+            num_cnn_stacks=cfg.model.num_cnn_stacks,
+            p_dropout=cfg.model.p_dropout,
+            num_classes=cfg.dataset.num_classes,
+            cls_free_guidance=cfg.train.classifier_free_guidance
+        ).to(device)
+
+    elif cfg.model.name == "Transformer":
+
+        probability_denoiser = Transformer(
+            vocab_size=vocab_size,
+            hidden_size=cfg.model.hidden_dim,
+            dropout=cfg.model.p_dropout,
+            n_blocks=cfg.model.n_blocks,
+            cond_dim=cfg.model.cond_dim,
+            num_classes=cfg.dataset.num_classes,
+            n_heads=cfg.model.n_heads
+        ).to(device)
+
+    else:
+        raise ValueError(f"Unknown model: {cfg.model.name}")
+
+    total_params = sum(
+        p.numel() for p in probability_denoiser.parameters()
+    )
+
+    trainable_params = sum(
+        p.numel() for p in probability_denoiser.parameters()
+        if p.requires_grad
+    )
+
     print(probability_denoiser)
     print(f"Total parameters: {total_params}")
     print(f"Trainable parameters: {trainable_params}")
 
     if torch.cuda.device_count() > 1:
         print(f"Using {torch.cuda.device_count()} GPUs!")
-        probability_denoiser = DataParallel(probability_denoiser, device_ids=[0,1])
-    #optimizer=optim.Adam(probability_denoiser.parameters(),lr=lr)
-    optimizer=optim.AdamW(probability_denoiser.parameters(),lr=lr)
-
-    dataloader = DataLoader(
-        dataset=dataset,
-        batch_size=batch_size,
-        shuffle=True,
-        num_workers=1
+        probability_denoiser = DataParallel(
+            probability_denoiser,
+            device_ids=list(range(torch.cuda.device_count()))
         )
-    # 1. Setup plot directory
+
+    # --------------------------------------------------
+    # Optimizer and mixed precision
+    # --------------------------------------------------
+
+    optimizer = AdamW(
+        probability_denoiser.parameters(),
+        lr=lr
+    )
+
+    # FP16 requires gradient scaling.
+    scaler = torch.amp.GradScaler(
+        "cuda",
+        enabled=(device.type == "cuda"),
+        init_scale=4096.0
+    )
+
+    # --------------------------------------------------
+    # Logging
+    # --------------------------------------------------
+
     plot_dir = cfg.train.plot_dir
-    os.makedirs(plot_dir, exist_ok=True)  # Create if doesn't exist
+    os.makedirs(plot_dir, exist_ok=True)
+
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
-    # 2. Initialize tracking
     train_losses = []
-    best_loss = float('inf')
-    start_time=time.time()
+    best_loss = float("inf")
+
+    start_time = time.time()
     n_iter = 0
+    skipped_steps = 0
+
+    # --------------------------------------------------
+    # Training
+    # --------------------------------------------------
+
     for epoch in range(epochs):
+
         epoch_loss = 0.0
         probability_denoiser.train()
-        
-        for i, (data,y) in enumerate(dataloader):
-            n_iter +=1
-            optimizer.zero_grad()
-            
-            x_1 = data.to(device)
+
+        for i, (data, y) in enumerate(dataloader):
+
+            n_iter += 1
+            optimizer.zero_grad(set_to_none=True)
+
+            # Move data to GPU
+            x_1 = data.to(
+                device,
+                non_blocking=True
+            ).long()
+
+            y = y.to(
+                device,
+                non_blocking=True
+            ).long()
+
+            # Classifier-free guidance
             if cfg.train.classifier_free_guidance:
-                y = get_masked_classes(clss=y,cfg_drop_prob=0.3).to(device) # no class with probability 0.3, same as dirichlet flow
+
+                mask = torch.rand_like(y.float()) > 0.3
+                y = y * mask.long()
+
+            # Sample source distribution
             if cfg.source_distribution == "uniform":
-                x_0 = torch.randint_like(x_1, high=cfg.model.vocab_size, device=device)
-            elif cfg.source_distribution == "mask":
-                x_0 = torch.zeros_like(x_1) + mask_token              
-            t = torch.rand(x_1.shape[0]).to(device) * (1 - epsilon)            
-            path_sample = path.sample(t=t, x_0=x_0, x_1=x_1)
-            logits = probability_denoiser(x=path_sample.x_t, t=path_sample.t, cls=y)
-            loss = loss_fn(logits=logits, x_1=x_1, x_t=path_sample.x_t, t=path_sample.t)
-            
+
+                x_0 = torch.randint(
+                    low=0,
+                    high=vocab_size,
+                    size=x_1.shape,
+                    device=device
+                )
+
+            else:
+
+                x_0 = torch.full_like(
+                    x_1,
+                    fill_value=mask_token
+                )
+
+            # Sample time
+            t = torch.rand(
+                x_1.shape[0],
+                device=device
+            ) * (1.0 - epsilon)
+
+            # Sample probability path
+            path_sample = path.sample(
+                t=t,
+                x_0=x_0,
+                x_1=x_1
+            )
+
+            # --------------------------------------------------
+            # Forward pass
+            # The Transformer handles FP16 autocast internally.
+            # Loss is evaluated in FP32.
+            # --------------------------------------------------
+
+            logits = probability_denoiser(
+                x=path_sample.x_t,
+                t=path_sample.t,
+                cls=y
+            )
+
+            check_finite(
+                "logits",
+                logits,
+                epoch,
+                i
+            )
+
+            loss = loss_fn(
+                logits=logits.float(),
+                x_1=x_1,
+                x_t=path_sample.x_t,
+                t=path_sample.t
+            )
+
+            check_finite(
+                "loss",
+                loss,
+                epoch,
+                i
+            )
+
+            # --------------------------------------------------
+            # Learning-rate warmup
+            # --------------------------------------------------
+
             if warmup > 0:
-                 for g in optimizer.param_groups:
-                     g["lr"] = lr * np.minimum(n_iter / warmup, 1.0)
 
-            loss.backward()
+                current_lr = lr * min(
+                    n_iter / warmup,
+                    1.0
+                )
+
+                for group in optimizer.param_groups:
+                    group["lr"] = current_lr
+
+            # --------------------------------------------------
+            # Backward pass with gradient scaling
+            # --------------------------------------------------
+
+            scaler.scale(loss).backward()
+
+            scaler.unscale_(optimizer)
+
+            # Gradient diagnostics and clipping
             if clip_grad:
-                torch.nn.utils.clip_grad_norm_(probability_denoiser.parameters(), 1.0)
-            optimizer.step()
-            epoch_loss += loss.item()
 
-            # Print batch progress
+                grad_norm = torch.nn.utils.clip_grad_norm_(
+                    probability_denoiser.parameters(),
+                    max_norm=1.0,
+                    error_if_nonfinite=False
+                )
+
+            else:
+
+                grad_norm = torch.nn.utils.clip_grad_norm_(
+                    probability_denoiser.parameters(),
+                    max_norm=float("inf"),
+                    error_if_nonfinite=False
+                )
+
+            # Detect gradient overflow
+            old_scale = scaler.get_scale()
+
+            scaler.step(optimizer)
+            scaler.update()
+
+            new_scale = scaler.get_scale()
+
+            if new_scale < old_scale:
+                skipped_steps += 1
+
+            epoch_loss += loss.detach().item()
+
+            # --------------------------------------------------
+            # Progress
+            # --------------------------------------------------
+
             if i % 100 == 0:
-                print(f"Epoch {epoch} | Batch {i} | Avg Loss: {epoch_loss/(i+1):.4f}")
 
-        # Store epoch loss
+                avg_loss = epoch_loss / (i + 1)
+
+                print(
+                    f"Epoch {epoch} | Batch {i} | "
+                    f"Avg Loss: {avg_loss:.6f} | "
+                    f"Grad Norm: {grad_norm.item():.4f} | "
+                    f"Scale: {new_scale:.0f} | "
+                    f"Skipped: {skipped_steps}"
+                )
+
+        # --------------------------------------------------
+        # Epoch statistics
+        # --------------------------------------------------
+
         avg_epoch_loss = epoch_loss / len(dataloader)
+
         train_losses.append(avg_epoch_loss)
-        print(f'Epoch [{epoch+1}/{epochs}], Loss: {avg_epoch_loss:.4f}, Time: {time.time()-start_time:.2f}s')
-        
-        if (epoch + 1) % 10 == 0 or epoch == epochs - 1:
-            checkpoint_path = f'checkpoints/cond_masked_flybrain_epoch_{epoch+1}.pth'
-            torch.save({
-                'epoch': epoch + 1,
-                'model_state_dict': probability_denoiser.state_dict(),
-                'optimizer_state_dict': optimizer.state_dict(),
-                'loss': avg_epoch_loss,
-            }, checkpoint_path)
-            print(f'Saved checkpoint to {checkpoint_path}')
-        
-        # Save live updating plot
+
+        elapsed = time.time() - start_time
+
+        print(
+            f"Epoch [{epoch + 1}/{epochs}], "
+            f"Loss: {avg_epoch_loss:.6f}, "
+            f"Time: {elapsed:.2f}s"
+        )
+
+        # --------------------------------------------------
+        # Save latest checkpoint
+        # --------------------------------------------------
+
+        model_to_save = (
+            probability_denoiser.module
+            if isinstance(probability_denoiser, DataParallel)
+            else probability_denoiser
+        )
+
+        checkpoint = {
+            "epoch": epoch + 1,
+            "model_state_dict": model_to_save.state_dict(),
+            "optimizer_state_dict": optimizer.state_dict(),
+            "scaler_state_dict": scaler.state_dict(),
+            "loss": avg_epoch_loss,
+            "config": OmegaConf.to_container(cfg, resolve=True)
+        }
+
+        latest_path = os.path.join(
+            checkpoint_dir,
+            "melcond_transformer_latest.pth"
+        )
+
+        torch.save(checkpoint, latest_path)
+
+        # --------------------------------------------------
+        # Save best checkpoint
+        # --------------------------------------------------
+
+        if avg_epoch_loss < best_loss:
+
+            best_loss = avg_epoch_loss
+
+            best_path = os.path.join(
+                checkpoint_dir,
+                "melcond_transformer_best.pth"
+            )
+
+            torch.save(checkpoint, best_path)
+
+            print(f"Saved best checkpoint: {best_path}")
+
+        # --------------------------------------------------
+        # Periodic checkpoint
+        # --------------------------------------------------
+
+        if (epoch + 1) % 10 == 0:
+
+            periodic_path = os.path.join(
+                checkpoint_dir,
+                f"melcond_transformer_epoch_{epoch + 1}.pth"
+            )
+
+            torch.save(checkpoint, periodic_path)
+
+            print(f"Saved checkpoint: {periodic_path}")
+
+        # --------------------------------------------------
+        # Plot
+        # --------------------------------------------------
+
         plt.figure(figsize=(10, 6))
-        plt.plot(train_losses, 'b-', linewidth=2, label='Training Loss')
-        plt.title(f"Training Loss (Epoch {epoch+1})")
+
+        plt.plot(
+            train_losses,
+            linewidth=2,
+            label="Training Loss"
+        )
+
+        plt.title(f"Training Loss (Epoch {epoch + 1})")
         plt.xlabel("Epoch")
         plt.ylabel("Loss")
         plt.grid(True)
         plt.legend()
-        
-        # Save with timestamp and epoch number
-        plot_path = f"{plot_dir}/loss_{timestamp}_epoch{epoch}.png"
-        plt.savefig(plot_path, dpi=300, bbox_inches='tight')
-        plt.close()
-        
-        print(f"Saved plot to {plot_path}")
-        print(f"Epoch {epoch} Complete | Loss: {avg_epoch_loss:.4f}")
 
-    # Save final loss curve
-    final_plot_path = f"{plot_dir}/loss_{timestamp}_final.png"
+        plot_path = os.path.join(
+            plot_dir,
+            f"loss_{timestamp}_epoch{epoch}.png"
+        )
+
+        plt.savefig(
+            plot_path,
+            dpi=300,
+            bbox_inches="tight"
+        )
+
+        plt.close()
+
+        print(f"Saved plot to {plot_path}")
+        print(
+            f"Epoch {epoch} Complete | "
+            f"Loss: {avg_epoch_loss:.6f}"
+        )
+
+    # --------------------------------------------------
+    # Final plot
+    # --------------------------------------------------
+
+    final_plot_path = os.path.join(
+        plot_dir,
+        f"loss_{timestamp}_final.png"
+    )
+
     plt.figure(figsize=(10, 6))
-    plt.plot(train_losses, 'b-', linewidth=2)
+    plt.plot(train_losses, linewidth=2)
     plt.title("Final Training Loss Curve")
     plt.xlabel("Epoch")
     plt.ylabel("Loss")
     plt.grid(True)
-    plt.savefig(final_plot_path, dpi=300)
+
+    plt.savefig(
+        final_plot_path,
+        dpi=300,
+        bbox_inches="tight"
+    )
+
     plt.close()
 
-    print(f"\nTraining complete! All plots saved to {plot_dir}")
-    print(f"Final loss curve: {final_plot_path}")
+    print("\nTraining complete!")
+    print(f"Best loss: {best_loss:.6f}")
+    print(f"Total skipped optimizer steps: {skipped_steps}")
+    print(f"Plots saved to: {plot_dir}")
+
 
 if __name__ == "__main__":
     main()
-

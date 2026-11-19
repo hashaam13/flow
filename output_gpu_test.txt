@@ -1,18 +1,20 @@
 model:
-  name: CNN
+  name: Transformer
   vocab_size: 4
-  hidden_dim: 128
-  num_cnn_stacks: 4
-  p_dropout: 0.3
+  hidden_dim: 192
+  p_dropout: 0.1
+  n_blocks: 8
+  cond_dim: 128
+  n_heads: 8
 dataset:
   name: DeepMEL2
   path: /home/hmuhammad/flow/data/DeepMEL2_data.pkl
   num_classes: 47
   seq_length: 500
 train:
-  batch_size: 1024
+  batch_size: 256
   lr: 0.0005
-  epochs: 600
+  epochs: 300
   warmup: 500
   clip_grad: true
   save_dir: /home/hmuhammad/flow/data
@@ -21,52 +23,1905 @@ train:
 device: cuda:0
 seed: 42
 epsilon: 0.001
-source_distribution: mask
+source_distribution: uniform
 
-Using gpu
-Initializing Genome
-Finished Initializing Genome
-Len train_ds:  88570
-masked source distribution
-PromoterModel(
-  (embed): Sequential(
-    (0): GaussianFourierProjection()
-    (1): Linear(in_features=256, out_features=256, bias=True)
-  )
-  (linear): Conv1d(6, 256, kernel_size=(9,), stride=(1,), padding=(4,))
-  (blocks): ModuleList(
-    (0-1): 2 x Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(4,))
-    (2): Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(16,), dilation=(4,))
-    (3): Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(64,), dilation=(16,))
-    (4): Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(256,), dilation=(64,))
-    (5-6): 2 x Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(4,))
-    (7): Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(16,), dilation=(4,))
-    (8): Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(64,), dilation=(16,))
-    (9): Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(256,), dilation=(64,))
-    (10-11): 2 x Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(4,))
-    (12): Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(16,), dilation=(4,))
-    (13): Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(64,), dilation=(16,))
-    (14): Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(256,), dilation=(64,))
-    (15-16): 2 x Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(4,))
-    (17): Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(16,), dilation=(4,))
-    (18): Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(64,), dilation=(16,))
-    (19): Conv1d(256, 256, kernel_size=(9,), stride=(1,), padding=(256,), dilation=(64,))
-  )
-  (denses): ModuleList(
-    (0-19): 20 x Dense(
-      (dense): Linear(in_features=256, out_features=256, bias=True)
+Using device: cuda:0
+Training data shape: (70892, 500, 4)
+Transformer(
+  (vocab_embed): Embedding(4, 192)
+  (time_embedding): TimestepEmbedder(
+    (mlp): Sequential(
+      (0): Linear(in_features=256, out_features=128, bias=True)
+      (1): SiLU()
+      (2): Linear(in_features=128, out_features=128, bias=True)
     )
   )
-  (norms): ModuleList(
-    (0-19): 20 x GroupNorm(1, 256, eps=1e-05, affine=True)
+  (cls_embed): Embedding(48, 128)
+  (rotary_emb): Rotary()
+  (blocks): ModuleList(
+    (0-7): 8 x DDiTBlock(
+      (norm1): LayerNorm()
+      (qw): Linear(in_features=192, out_features=192, bias=False)
+      (kw): Linear(in_features=192, out_features=192, bias=False)
+      (vw): Linear(in_features=192, out_features=192, bias=False)
+      (attn_out): Linear(in_features=192, out_features=192, bias=False)
+      (dropout1): Dropout(p=0.1, inplace=False)
+      (norm2): LayerNorm()
+      (mlp): Sequential(
+        (0): Linear(in_features=192, out_features=768, bias=True)
+        (1): GELU(approximate='tanh')
+        (2): Linear(in_features=768, out_features=192, bias=True)
+      )
+      (adaLN_modulation): Linear(in_features=128, out_features=1152, bias=True)
+    )
   )
-  (relu): ReLU()
-  (softplus): Softplus(beta=1.0, threshold=20.0)
-  (final): Sequential(
-    (0): Conv1d(256, 256, kernel_size=(1,), stride=(1,))
-    (1): GELU(approximate='none')
-    (2): Conv1d(256, 5, kernel_size=(1,), stride=(1,))
+  (output_layer): DDitFinalLayer(
+    (norm_final): LayerNorm()
+    (linear): Linear(in_features=192, out_features=4, bias=True)
+    (adaLN_modulation): Linear(in_features=128, out_features=384, bias=True)
   )
 )
-Total parameters: 13274758
-Trainable parameters: 13274630
+Total parameters: 4845380
+Trainable parameters: 4845380
+Epoch 0 | Batch 0 | Avg Loss: 7.574039 | Grad Norm: 13.0890 | Scale: 4096 | Skipped: 0
+Epoch 0 | Batch 100 | Avg Loss: 4.692224 | Grad Norm: 2.9070 | Scale: 4096 | Skipped: 0
+Epoch 0 | Batch 200 | Avg Loss: 3.533612 | Grad Norm: 2.6943 | Scale: 4096 | Skipped: 0
+Epoch [1/300], Loss: 3.113788, Time: 120.55s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch0.png
+Epoch 0 Complete | Loss: 3.113788
+Epoch 1 | Batch 0 | Avg Loss: 1.547895 | Grad Norm: 0.5474 | Scale: 4096 | Skipped: 0
+Epoch 1 | Batch 100 | Avg Loss: 1.815274 | Grad Norm: 3.5066 | Scale: 4096 | Skipped: 0
+Epoch 1 | Batch 200 | Avg Loss: 1.796061 | Grad Norm: 2.4941 | Scale: 4096 | Skipped: 0
+Epoch [2/300], Loss: 1.793589, Time: 232.90s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch1.png
+Epoch 1 Complete | Loss: 1.793589
+Epoch 2 | Batch 0 | Avg Loss: 1.797818 | Grad Norm: 0.4840 | Scale: 4096 | Skipped: 0
+Epoch 2 | Batch 100 | Avg Loss: 1.763045 | Grad Norm: 6.1509 | Scale: 4096 | Skipped: 0
+Epoch 2 | Batch 200 | Avg Loss: 1.770065 | Grad Norm: 5.4551 | Scale: 4096 | Skipped: 0
+Epoch [3/300], Loss: 1.760446, Time: 344.35s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch2.png
+Epoch 2 Complete | Loss: 1.760446
+Epoch 3 | Batch 0 | Avg Loss: 1.640106 | Grad Norm: 2.7319 | Scale: 4096 | Skipped: 0
+Epoch 3 | Batch 100 | Avg Loss: 1.735844 | Grad Norm: 3.2357 | Scale: 4096 | Skipped: 0
+Epoch 3 | Batch 200 | Avg Loss: 1.738104 | Grad Norm: 2.6467 | Scale: 4096 | Skipped: 0
+Epoch [4/300], Loss: 1.748919, Time: 455.84s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch3.png
+Epoch 3 Complete | Loss: 1.748919
+Epoch 4 | Batch 0 | Avg Loss: 1.867197 | Grad Norm: 4.7686 | Scale: 4096 | Skipped: 0
+Epoch 4 | Batch 100 | Avg Loss: 1.745563 | Grad Norm: 0.7906 | Scale: 4096 | Skipped: 0
+Epoch 4 | Batch 200 | Avg Loss: 1.737280 | Grad Norm: 0.2964 | Scale: 4096 | Skipped: 0
+Epoch [5/300], Loss: 1.739940, Time: 567.33s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch4.png
+Epoch 4 Complete | Loss: 1.739940
+Epoch 5 | Batch 0 | Avg Loss: 1.774408 | Grad Norm: 0.7680 | Scale: 4096 | Skipped: 0
+Epoch 5 | Batch 100 | Avg Loss: 1.736062 | Grad Norm: 1.5306 | Scale: 4096 | Skipped: 0
+Epoch 5 | Batch 200 | Avg Loss: 1.733508 | Grad Norm: 5.0778 | Scale: 4096 | Skipped: 0
+Epoch [6/300], Loss: 1.734858, Time: 678.90s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch5.png
+Epoch 5 Complete | Loss: 1.734858
+Epoch 6 | Batch 0 | Avg Loss: 1.724838 | Grad Norm: 1.4626 | Scale: 4096 | Skipped: 0
+Epoch 6 | Batch 100 | Avg Loss: 1.736841 | Grad Norm: 2.1251 | Scale: 4096 | Skipped: 0
+Epoch 6 | Batch 200 | Avg Loss: 1.740713 | Grad Norm: 4.1326 | Scale: 4096 | Skipped: 0
+Epoch [7/300], Loss: 1.734263, Time: 790.25s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch6.png
+Epoch 6 Complete | Loss: 1.734263
+Epoch 7 | Batch 0 | Avg Loss: 1.715291 | Grad Norm: 5.0655 | Scale: 4096 | Skipped: 0
+Epoch 7 | Batch 100 | Avg Loss: 1.736574 | Grad Norm: 1.4374 | Scale: 8192 | Skipped: 0
+Epoch 7 | Batch 200 | Avg Loss: 1.726451 | Grad Norm: 0.9319 | Scale: 8192 | Skipped: 0
+Epoch [8/300], Loss: 1.721647, Time: 901.62s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch7.png
+Epoch 7 Complete | Loss: 1.721647
+Epoch 8 | Batch 0 | Avg Loss: 1.722476 | Grad Norm: 1.6520 | Scale: 8192 | Skipped: 0
+Epoch 8 | Batch 100 | Avg Loss: 1.724360 | Grad Norm: 0.4431 | Scale: 8192 | Skipped: 0
+Epoch 8 | Batch 200 | Avg Loss: 1.724809 | Grad Norm: 1.6590 | Scale: 8192 | Skipped: 0
+Epoch [9/300], Loss: 1.723876, Time: 1012.99s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch8.png
+Epoch 8 Complete | Loss: 1.723876
+Epoch 9 | Batch 0 | Avg Loss: 1.878155 | Grad Norm: 1.6705 | Scale: 8192 | Skipped: 0
+Epoch 9 | Batch 100 | Avg Loss: 1.735825 | Grad Norm: 4.3728 | Scale: 8192 | Skipped: 0
+Epoch 9 | Batch 200 | Avg Loss: 1.726479 | Grad Norm: 2.8326 | Scale: 8192 | Skipped: 0
+Epoch [10/300], Loss: 1.724424, Time: 1124.17s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_10.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch9.png
+Epoch 9 Complete | Loss: 1.724424
+Epoch 10 | Batch 0 | Avg Loss: 1.631576 | Grad Norm: 2.2035 | Scale: 8192 | Skipped: 0
+Epoch 10 | Batch 100 | Avg Loss: 1.735939 | Grad Norm: 6.7890 | Scale: 8192 | Skipped: 0
+Epoch 10 | Batch 200 | Avg Loss: 1.737881 | Grad Norm: 2.8581 | Scale: 8192 | Skipped: 0
+Epoch [11/300], Loss: 1.730650, Time: 1235.47s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch10.png
+Epoch 10 Complete | Loss: 1.730650
+Epoch 11 | Batch 0 | Avg Loss: 1.836169 | Grad Norm: 1.5276 | Scale: 8192 | Skipped: 0
+Epoch 11 | Batch 100 | Avg Loss: 1.751918 | Grad Norm: 0.8308 | Scale: 8192 | Skipped: 0
+Epoch 11 | Batch 200 | Avg Loss: 1.740601 | Grad Norm: 1.3478 | Scale: 8192 | Skipped: 0
+Epoch [12/300], Loss: 1.741334, Time: 1346.69s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch11.png
+Epoch 11 Complete | Loss: 1.741334
+Epoch 12 | Batch 0 | Avg Loss: 1.668643 | Grad Norm: 2.7833 | Scale: 8192 | Skipped: 0
+Epoch 12 | Batch 100 | Avg Loss: 1.715561 | Grad Norm: 2.9520 | Scale: 8192 | Skipped: 0
+Epoch 12 | Batch 200 | Avg Loss: 1.725668 | Grad Norm: 0.8681 | Scale: 8192 | Skipped: 0
+Epoch [13/300], Loss: 1.719616, Time: 1457.94s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch12.png
+Epoch 12 Complete | Loss: 1.719616
+Epoch 13 | Batch 0 | Avg Loss: 1.658997 | Grad Norm: 0.7370 | Scale: 8192 | Skipped: 0
+Epoch 13 | Batch 100 | Avg Loss: 1.723884 | Grad Norm: 2.7799 | Scale: 8192 | Skipped: 0
+Epoch 13 | Batch 200 | Avg Loss: 1.713028 | Grad Norm: 0.4955 | Scale: 8192 | Skipped: 0
+Epoch [14/300], Loss: 1.718256, Time: 1569.32s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch13.png
+Epoch 13 Complete | Loss: 1.718256
+Epoch 14 | Batch 0 | Avg Loss: 1.644955 | Grad Norm: 0.3627 | Scale: 8192 | Skipped: 0
+Epoch 14 | Batch 100 | Avg Loss: 1.723112 | Grad Norm: 0.5756 | Scale: 8192 | Skipped: 0
+Epoch 14 | Batch 200 | Avg Loss: 1.726036 | Grad Norm: 0.7697 | Scale: 16384 | Skipped: 0
+Epoch [15/300], Loss: 1.728308, Time: 1680.74s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch14.png
+Epoch 14 Complete | Loss: 1.728308
+Epoch 15 | Batch 0 | Avg Loss: 1.623692 | Grad Norm: 0.5224 | Scale: 16384 | Skipped: 0
+Epoch 15 | Batch 100 | Avg Loss: 1.710349 | Grad Norm: 0.3217 | Scale: 16384 | Skipped: 0
+Epoch 15 | Batch 200 | Avg Loss: 1.717327 | Grad Norm: 4.4708 | Scale: 16384 | Skipped: 0
+Epoch [16/300], Loss: 1.710112, Time: 1792.00s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch15.png
+Epoch 15 Complete | Loss: 1.710112
+Epoch 16 | Batch 0 | Avg Loss: 1.593217 | Grad Norm: 1.7760 | Scale: 16384 | Skipped: 0
+Epoch 16 | Batch 100 | Avg Loss: 1.711033 | Grad Norm: 3.7719 | Scale: 16384 | Skipped: 0
+Epoch 16 | Batch 200 | Avg Loss: 1.707676 | Grad Norm: 1.6502 | Scale: 16384 | Skipped: 0
+Epoch [17/300], Loss: 1.710882, Time: 1903.39s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch16.png
+Epoch 16 Complete | Loss: 1.710882
+Epoch 17 | Batch 0 | Avg Loss: 1.807381 | Grad Norm: 5.1666 | Scale: 16384 | Skipped: 0
+Epoch 17 | Batch 100 | Avg Loss: 1.718636 | Grad Norm: 0.1987 | Scale: 16384 | Skipped: 0
+Epoch 17 | Batch 200 | Avg Loss: 1.726904 | Grad Norm: 0.1833 | Scale: 16384 | Skipped: 0
+Epoch [18/300], Loss: 1.724695, Time: 2014.63s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch17.png
+Epoch 17 Complete | Loss: 1.724695
+Epoch 18 | Batch 0 | Avg Loss: 1.593683 | Grad Norm: 1.3763 | Scale: 16384 | Skipped: 0
+Epoch 18 | Batch 100 | Avg Loss: 1.735587 | Grad Norm: 0.2810 | Scale: 16384 | Skipped: 0
+Epoch 18 | Batch 200 | Avg Loss: 1.728427 | Grad Norm: 2.6013 | Scale: 16384 | Skipped: 0
+Epoch [19/300], Loss: 1.725544, Time: 2125.88s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch18.png
+Epoch 18 Complete | Loss: 1.725544
+Epoch 19 | Batch 0 | Avg Loss: 1.702618 | Grad Norm: 2.9476 | Scale: 16384 | Skipped: 0
+Epoch 19 | Batch 100 | Avg Loss: 1.717332 | Grad Norm: 5.8553 | Scale: 16384 | Skipped: 0
+Epoch 19 | Batch 200 | Avg Loss: 1.711717 | Grad Norm: 0.5005 | Scale: 16384 | Skipped: 0
+Epoch [20/300], Loss: 1.715721, Time: 2237.16s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_20.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch19.png
+Epoch 19 Complete | Loss: 1.715721
+Epoch 20 | Batch 0 | Avg Loss: 1.812375 | Grad Norm: 1.5437 | Scale: 16384 | Skipped: 0
+Epoch 20 | Batch 100 | Avg Loss: 1.709020 | Grad Norm: 0.6794 | Scale: 16384 | Skipped: 0
+Epoch 20 | Batch 200 | Avg Loss: 1.719764 | Grad Norm: 1.8040 | Scale: 16384 | Skipped: 0
+Epoch [21/300], Loss: 1.718799, Time: 2348.60s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch20.png
+Epoch 20 Complete | Loss: 1.718799
+Epoch 21 | Batch 0 | Avg Loss: 1.638817 | Grad Norm: 4.0951 | Scale: 16384 | Skipped: 0
+Epoch 21 | Batch 100 | Avg Loss: 1.715869 | Grad Norm: 3.2397 | Scale: 16384 | Skipped: 0
+Epoch 21 | Batch 200 | Avg Loss: 1.724406 | Grad Norm: 2.1518 | Scale: 32768 | Skipped: 0
+Epoch [22/300], Loss: 1.724844, Time: 2459.91s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch21.png
+Epoch 21 Complete | Loss: 1.724844
+Epoch 22 | Batch 0 | Avg Loss: 1.535891 | Grad Norm: 0.5273 | Scale: 32768 | Skipped: 0
+Epoch 22 | Batch 100 | Avg Loss: 1.704396 | Grad Norm: 1.4577 | Scale: 32768 | Skipped: 0
+Epoch 22 | Batch 200 | Avg Loss: 1.709752 | Grad Norm: 0.7740 | Scale: 32768 | Skipped: 0
+Epoch [23/300], Loss: 1.707459, Time: 2571.15s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch22.png
+Epoch 22 Complete | Loss: 1.707459
+Epoch 23 | Batch 0 | Avg Loss: 1.928527 | Grad Norm: 1.1287 | Scale: 32768 | Skipped: 0
+Epoch 23 | Batch 100 | Avg Loss: 1.710733 | Grad Norm: 0.2777 | Scale: 32768 | Skipped: 0
+Epoch 23 | Batch 200 | Avg Loss: 1.713617 | Grad Norm: 4.2918 | Scale: 32768 | Skipped: 0
+Epoch [24/300], Loss: 1.711026, Time: 2682.59s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch23.png
+Epoch 23 Complete | Loss: 1.711026
+Epoch 24 | Batch 0 | Avg Loss: 1.636033 | Grad Norm: 0.6733 | Scale: 32768 | Skipped: 0
+Epoch 24 | Batch 100 | Avg Loss: 1.708365 | Grad Norm: 3.1501 | Scale: 32768 | Skipped: 0
+Epoch 24 | Batch 200 | Avg Loss: 1.721192 | Grad Norm: 4.0897 | Scale: 32768 | Skipped: 0
+Epoch [25/300], Loss: 1.716578, Time: 2793.89s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch24.png
+Epoch 24 Complete | Loss: 1.716578
+Epoch 25 | Batch 0 | Avg Loss: 1.464573 | Grad Norm: 0.7819 | Scale: 32768 | Skipped: 0
+Epoch 25 | Batch 100 | Avg Loss: 1.704760 | Grad Norm: 1.1051 | Scale: 32768 | Skipped: 0
+Epoch 25 | Batch 200 | Avg Loss: 1.715495 | Grad Norm: 1.9335 | Scale: 32768 | Skipped: 0
+Epoch [26/300], Loss: 1.715400, Time: 2905.19s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch25.png
+Epoch 25 Complete | Loss: 1.715400
+Epoch 26 | Batch 0 | Avg Loss: 1.845591 | Grad Norm: 7.0831 | Scale: 32768 | Skipped: 0
+Epoch 26 | Batch 100 | Avg Loss: 1.718358 | Grad Norm: 0.8266 | Scale: 32768 | Skipped: 0
+Epoch 26 | Batch 200 | Avg Loss: 1.716107 | Grad Norm: 3.5421 | Scale: 32768 | Skipped: 0
+Epoch [27/300], Loss: 1.714670, Time: 3016.49s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch26.png
+Epoch 26 Complete | Loss: 1.714670
+Epoch 27 | Batch 0 | Avg Loss: 1.648389 | Grad Norm: 2.5033 | Scale: 32768 | Skipped: 0
+Epoch 27 | Batch 100 | Avg Loss: 1.703177 | Grad Norm: 0.1981 | Scale: 32768 | Skipped: 0
+Epoch 27 | Batch 200 | Avg Loss: 1.707512 | Grad Norm: 0.5769 | Scale: 32768 | Skipped: 0
+Epoch [28/300], Loss: 1.710148, Time: 3127.70s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch27.png
+Epoch 27 Complete | Loss: 1.710148
+Epoch 28 | Batch 0 | Avg Loss: 1.776490 | Grad Norm: 0.3177 | Scale: 32768 | Skipped: 0
+Epoch 28 | Batch 100 | Avg Loss: 1.723455 | Grad Norm: 0.7447 | Scale: 32768 | Skipped: 0
+Epoch 28 | Batch 200 | Avg Loss: 1.725540 | Grad Norm: 1.6407 | Scale: 32768 | Skipped: 0
+Epoch [29/300], Loss: 1.722217, Time: 3238.88s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch28.png
+Epoch 28 Complete | Loss: 1.722217
+Epoch 29 | Batch 0 | Avg Loss: 1.709554 | Grad Norm: 0.4509 | Scale: 65536 | Skipped: 0
+Epoch 29 | Batch 100 | Avg Loss: 1.701354 | Grad Norm: 2.4085 | Scale: 65536 | Skipped: 0
+Epoch 29 | Batch 200 | Avg Loss: 1.704356 | Grad Norm: 1.8757 | Scale: 65536 | Skipped: 0
+Epoch [30/300], Loss: 1.699544, Time: 3349.91s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved checkpoint: checkpoints/melcond_transformer_epoch_30.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch29.png
+Epoch 29 Complete | Loss: 1.699544
+Epoch 30 | Batch 0 | Avg Loss: 1.683977 | Grad Norm: 2.8201 | Scale: 65536 | Skipped: 0
+Epoch 30 | Batch 100 | Avg Loss: 1.715444 | Grad Norm: 0.3539 | Scale: 65536 | Skipped: 0
+Epoch 30 | Batch 200 | Avg Loss: 1.712738 | Grad Norm: 1.2774 | Scale: 65536 | Skipped: 0
+Epoch [31/300], Loss: 1.714936, Time: 3461.51s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch30.png
+Epoch 30 Complete | Loss: 1.714936
+Epoch 31 | Batch 0 | Avg Loss: 1.523496 | Grad Norm: 0.1842 | Scale: 65536 | Skipped: 0
+Epoch 31 | Batch 100 | Avg Loss: 1.724606 | Grad Norm: 0.7402 | Scale: 65536 | Skipped: 0
+Epoch 31 | Batch 200 | Avg Loss: 1.720479 | Grad Norm: 0.3839 | Scale: 65536 | Skipped: 0
+Epoch [32/300], Loss: 1.708277, Time: 3572.59s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch31.png
+Epoch 31 Complete | Loss: 1.708277
+Epoch 32 | Batch 0 | Avg Loss: 1.903341 | Grad Norm: 0.7593 | Scale: 65536 | Skipped: 0
+Epoch 32 | Batch 100 | Avg Loss: 1.717411 | Grad Norm: 0.3654 | Scale: 65536 | Skipped: 0
+Epoch 32 | Batch 200 | Avg Loss: 1.708838 | Grad Norm: 1.4165 | Scale: 65536 | Skipped: 0
+Epoch [33/300], Loss: 1.703266, Time: 3683.76s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch32.png
+Epoch 32 Complete | Loss: 1.703266
+Epoch 33 | Batch 0 | Avg Loss: 1.763914 | Grad Norm: 0.4898 | Scale: 65536 | Skipped: 0
+Epoch 33 | Batch 100 | Avg Loss: 1.715546 | Grad Norm: 1.5733 | Scale: 65536 | Skipped: 0
+Epoch 33 | Batch 200 | Avg Loss: 1.703235 | Grad Norm: 1.1677 | Scale: 65536 | Skipped: 0
+Epoch [34/300], Loss: 1.705258, Time: 3794.68s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch33.png
+Epoch 33 Complete | Loss: 1.705258
+Epoch 34 | Batch 0 | Avg Loss: 1.790176 | Grad Norm: 2.4962 | Scale: 65536 | Skipped: 0
+Epoch 34 | Batch 100 | Avg Loss: 1.724211 | Grad Norm: 1.2721 | Scale: 65536 | Skipped: 0
+Epoch 34 | Batch 200 | Avg Loss: 1.722391 | Grad Norm: 4.5574 | Scale: 65536 | Skipped: 0
+Epoch [35/300], Loss: 1.725200, Time: 3906.10s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch34.png
+Epoch 34 Complete | Loss: 1.725200
+Epoch 35 | Batch 0 | Avg Loss: 1.680551 | Grad Norm: 2.4121 | Scale: 65536 | Skipped: 0
+Epoch 35 | Batch 100 | Avg Loss: 1.706749 | Grad Norm: 0.6536 | Scale: 65536 | Skipped: 0
+Epoch 35 | Batch 200 | Avg Loss: 1.703902 | Grad Norm: 4.2315 | Scale: 65536 | Skipped: 0
+Epoch [36/300], Loss: 1.701349, Time: 4018.03s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch35.png
+Epoch 35 Complete | Loss: 1.701349
+Epoch 36 | Batch 0 | Avg Loss: 1.660687 | Grad Norm: 2.6395 | Scale: 65536 | Skipped: 0
+Epoch 36 | Batch 100 | Avg Loss: 1.703912 | Grad Norm: 0.2490 | Scale: 131072 | Skipped: 0
+Epoch 36 | Batch 200 | Avg Loss: 1.694119 | Grad Norm: 0.7862 | Scale: 131072 | Skipped: 0
+Epoch [37/300], Loss: 1.693726, Time: 4129.38s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch36.png
+Epoch 36 Complete | Loss: 1.693726
+Epoch 37 | Batch 0 | Avg Loss: 1.674767 | Grad Norm: 0.4687 | Scale: 131072 | Skipped: 0
+Epoch 37 | Batch 100 | Avg Loss: 1.691918 | Grad Norm: 1.0012 | Scale: 131072 | Skipped: 0
+Epoch 37 | Batch 200 | Avg Loss: 1.699716 | Grad Norm: 1.8296 | Scale: 131072 | Skipped: 0
+Epoch [38/300], Loss: 1.703485, Time: 4240.44s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch37.png
+Epoch 37 Complete | Loss: 1.703485
+Epoch 38 | Batch 0 | Avg Loss: 1.841125 | Grad Norm: 3.4715 | Scale: 131072 | Skipped: 0
+Epoch 38 | Batch 100 | Avg Loss: 1.707844 | Grad Norm: 0.2706 | Scale: 131072 | Skipped: 0
+Epoch 38 | Batch 200 | Avg Loss: 1.707299 | Grad Norm: 1.7965 | Scale: 131072 | Skipped: 0
+Epoch [39/300], Loss: 1.712013, Time: 4351.35s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch38.png
+Epoch 38 Complete | Loss: 1.712013
+Epoch 39 | Batch 0 | Avg Loss: 1.816653 | Grad Norm: 1.7723 | Scale: 131072 | Skipped: 0
+Epoch 39 | Batch 100 | Avg Loss: 1.711097 | Grad Norm: 0.8161 | Scale: 131072 | Skipped: 0
+Epoch 39 | Batch 200 | Avg Loss: 1.711121 | Grad Norm: 0.5551 | Scale: 131072 | Skipped: 0
+Epoch [40/300], Loss: 1.720657, Time: 4462.30s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_40.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch39.png
+Epoch 39 Complete | Loss: 1.720657
+Epoch 40 | Batch 0 | Avg Loss: 1.720309 | Grad Norm: 3.7002 | Scale: 65536 | Skipped: 1
+Epoch 40 | Batch 100 | Avg Loss: 1.688348 | Grad Norm: 1.0915 | Scale: 65536 | Skipped: 1
+Epoch 40 | Batch 200 | Avg Loss: 1.705760 | Grad Norm: 0.9134 | Scale: 65536 | Skipped: 1
+Epoch [41/300], Loss: 1.703284, Time: 4573.35s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch40.png
+Epoch 40 Complete | Loss: 1.703284
+Epoch 41 | Batch 0 | Avg Loss: 1.504057 | Grad Norm: 0.8062 | Scale: 65536 | Skipped: 1
+Epoch 41 | Batch 100 | Avg Loss: 1.714881 | Grad Norm: 0.1891 | Scale: 65536 | Skipped: 1
+Epoch 41 | Batch 200 | Avg Loss: 1.704713 | Grad Norm: 0.7952 | Scale: 65536 | Skipped: 1
+Epoch [42/300], Loss: 1.707968, Time: 4684.36s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch41.png
+Epoch 41 Complete | Loss: 1.707968
+Epoch 42 | Batch 0 | Avg Loss: 1.568038 | Grad Norm: 0.3277 | Scale: 65536 | Skipped: 1
+Epoch 42 | Batch 100 | Avg Loss: 1.706721 | Grad Norm: 0.9268 | Scale: 65536 | Skipped: 1
+Epoch 42 | Batch 200 | Avg Loss: 1.708985 | Grad Norm: 0.4141 | Scale: 65536 | Skipped: 1
+Epoch [43/300], Loss: 1.705184, Time: 4795.34s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch42.png
+Epoch 42 Complete | Loss: 1.705184
+Epoch 43 | Batch 0 | Avg Loss: 1.839625 | Grad Norm: 3.1315 | Scale: 65536 | Skipped: 1
+Epoch 43 | Batch 100 | Avg Loss: 1.704728 | Grad Norm: 0.4153 | Scale: 65536 | Skipped: 1
+Epoch 43 | Batch 200 | Avg Loss: 1.703360 | Grad Norm: 0.3300 | Scale: 65536 | Skipped: 1
+Epoch [44/300], Loss: 1.699248, Time: 4906.29s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch43.png
+Epoch 43 Complete | Loss: 1.699248
+Epoch 44 | Batch 0 | Avg Loss: 1.771705 | Grad Norm: 0.6670 | Scale: 65536 | Skipped: 1
+Epoch 44 | Batch 100 | Avg Loss: 1.731210 | Grad Norm: 0.9536 | Scale: 65536 | Skipped: 1
+Epoch 44 | Batch 200 | Avg Loss: 1.713640 | Grad Norm: 2.5525 | Scale: 65536 | Skipped: 1
+Epoch [45/300], Loss: 1.705759, Time: 5017.32s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch44.png
+Epoch 44 Complete | Loss: 1.705759
+Epoch 45 | Batch 0 | Avg Loss: 1.640336 | Grad Norm: 1.6604 | Scale: 65536 | Skipped: 1
+Epoch 45 | Batch 100 | Avg Loss: 1.702176 | Grad Norm: 0.9222 | Scale: 65536 | Skipped: 1
+Epoch 45 | Batch 200 | Avg Loss: 1.706977 | Grad Norm: 0.5886 | Scale: 65536 | Skipped: 1
+Epoch [46/300], Loss: 1.709684, Time: 5128.30s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch45.png
+Epoch 45 Complete | Loss: 1.709684
+Epoch 46 | Batch 0 | Avg Loss: 1.904552 | Grad Norm: 3.2287 | Scale: 65536 | Skipped: 1
+Epoch 46 | Batch 100 | Avg Loss: 1.695436 | Grad Norm: 2.8132 | Scale: 65536 | Skipped: 1
+Epoch 46 | Batch 200 | Avg Loss: 1.706890 | Grad Norm: 0.2949 | Scale: 65536 | Skipped: 1
+Epoch [47/300], Loss: 1.699956, Time: 5239.26s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch46.png
+Epoch 46 Complete | Loss: 1.699956
+Epoch 47 | Batch 0 | Avg Loss: 1.685027 | Grad Norm: 1.2720 | Scale: 65536 | Skipped: 1
+Epoch 47 | Batch 100 | Avg Loss: 1.719345 | Grad Norm: 3.7627 | Scale: 131072 | Skipped: 1
+Epoch 47 | Batch 200 | Avg Loss: 1.711031 | Grad Norm: 0.2454 | Scale: 131072 | Skipped: 1
+Epoch [48/300], Loss: 1.705738, Time: 5350.21s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch47.png
+Epoch 47 Complete | Loss: 1.705738
+Epoch 48 | Batch 0 | Avg Loss: 1.739814 | Grad Norm: 1.1121 | Scale: 131072 | Skipped: 1
+Epoch 48 | Batch 100 | Avg Loss: 1.692619 | Grad Norm: 0.5304 | Scale: 131072 | Skipped: 1
+Epoch 48 | Batch 200 | Avg Loss: 1.693397 | Grad Norm: 0.3556 | Scale: 131072 | Skipped: 1
+Epoch [49/300], Loss: 1.695397, Time: 5461.19s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch48.png
+Epoch 48 Complete | Loss: 1.695397
+Epoch 49 | Batch 0 | Avg Loss: 1.712311 | Grad Norm: 1.4528 | Scale: 131072 | Skipped: 1
+Epoch 49 | Batch 100 | Avg Loss: 1.714793 | Grad Norm: 0.8560 | Scale: 131072 | Skipped: 1
+Epoch 49 | Batch 200 | Avg Loss: 1.712644 | Grad Norm: 0.4067 | Scale: 131072 | Skipped: 1
+Epoch [50/300], Loss: 1.714519, Time: 5572.16s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_50.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch49.png
+Epoch 49 Complete | Loss: 1.714519
+Epoch 50 | Batch 0 | Avg Loss: 1.773863 | Grad Norm: 0.1869 | Scale: 131072 | Skipped: 1
+Epoch 50 | Batch 100 | Avg Loss: 1.691234 | Grad Norm: 0.8380 | Scale: 131072 | Skipped: 1
+Epoch 50 | Batch 200 | Avg Loss: 1.703599 | Grad Norm: 1.2597 | Scale: 131072 | Skipped: 1
+Epoch [51/300], Loss: 1.707106, Time: 5683.29s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch50.png
+Epoch 50 Complete | Loss: 1.707106
+Epoch 51 | Batch 0 | Avg Loss: 1.748790 | Grad Norm: 1.5647 | Scale: 131072 | Skipped: 1
+Epoch 51 | Batch 100 | Avg Loss: 1.714214 | Grad Norm: 2.3443 | Scale: 131072 | Skipped: 1
+Epoch 51 | Batch 200 | Avg Loss: 1.711591 | Grad Norm: 2.6112 | Scale: 65536 | Skipped: 2
+Epoch [52/300], Loss: 1.710425, Time: 5794.56s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch51.png
+Epoch 51 Complete | Loss: 1.710425
+Epoch 52 | Batch 0 | Avg Loss: 1.688665 | Grad Norm: 0.7731 | Scale: 65536 | Skipped: 2
+Epoch 52 | Batch 100 | Avg Loss: 1.675429 | Grad Norm: 0.2244 | Scale: 65536 | Skipped: 2
+Epoch 52 | Batch 200 | Avg Loss: 1.687575 | Grad Norm: 2.1391 | Scale: 65536 | Skipped: 2
+Epoch [53/300], Loss: 1.691387, Time: 5905.55s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch52.png
+Epoch 52 Complete | Loss: 1.691387
+Epoch 53 | Batch 0 | Avg Loss: 1.880028 | Grad Norm: 2.0660 | Scale: 65536 | Skipped: 2
+Epoch 53 | Batch 100 | Avg Loss: 1.707994 | Grad Norm: 0.3099 | Scale: 65536 | Skipped: 2
+Epoch 53 | Batch 200 | Avg Loss: 1.698313 | Grad Norm: 0.8892 | Scale: 65536 | Skipped: 2
+Epoch [54/300], Loss: 1.697650, Time: 6016.72s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch53.png
+Epoch 53 Complete | Loss: 1.697650
+Epoch 54 | Batch 0 | Avg Loss: 1.604743 | Grad Norm: 0.8582 | Scale: 65536 | Skipped: 2
+Epoch 54 | Batch 100 | Avg Loss: 1.705596 | Grad Norm: 1.1294 | Scale: 65536 | Skipped: 2
+Epoch 54 | Batch 200 | Avg Loss: 1.706339 | Grad Norm: 0.6221 | Scale: 65536 | Skipped: 2
+Epoch [55/300], Loss: 1.703494, Time: 6127.76s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch54.png
+Epoch 54 Complete | Loss: 1.703494
+Epoch 55 | Batch 0 | Avg Loss: 1.769164 | Grad Norm: 0.3951 | Scale: 65536 | Skipped: 2
+Epoch 55 | Batch 100 | Avg Loss: 1.720882 | Grad Norm: 0.4056 | Scale: 65536 | Skipped: 2
+Epoch 55 | Batch 200 | Avg Loss: 1.715622 | Grad Norm: 0.1870 | Scale: 65536 | Skipped: 2
+Epoch [56/300], Loss: 1.709812, Time: 6238.78s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch55.png
+Epoch 55 Complete | Loss: 1.709812
+Epoch 56 | Batch 0 | Avg Loss: 1.595370 | Grad Norm: 0.8648 | Scale: 65536 | Skipped: 2
+Epoch 56 | Batch 100 | Avg Loss: 1.704479 | Grad Norm: 0.1561 | Scale: 65536 | Skipped: 2
+Epoch 56 | Batch 200 | Avg Loss: 1.704621 | Grad Norm: 2.4919 | Scale: 65536 | Skipped: 2
+Epoch [57/300], Loss: 1.706700, Time: 6349.82s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch56.png
+Epoch 56 Complete | Loss: 1.706700
+Epoch 57 | Batch 0 | Avg Loss: 1.709299 | Grad Norm: 0.3139 | Scale: 65536 | Skipped: 2
+Epoch 57 | Batch 100 | Avg Loss: 1.701280 | Grad Norm: 2.0370 | Scale: 65536 | Skipped: 2
+Epoch 57 | Batch 200 | Avg Loss: 1.705368 | Grad Norm: 0.8189 | Scale: 65536 | Skipped: 2
+Epoch [58/300], Loss: 1.705104, Time: 6460.88s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch57.png
+Epoch 57 Complete | Loss: 1.705104
+Epoch 58 | Batch 0 | Avg Loss: 1.623013 | Grad Norm: 0.2000 | Scale: 65536 | Skipped: 2
+Epoch 58 | Batch 100 | Avg Loss: 1.691284 | Grad Norm: 2.3718 | Scale: 65536 | Skipped: 2
+Epoch 58 | Batch 200 | Avg Loss: 1.697919 | Grad Norm: 1.1314 | Scale: 131072 | Skipped: 2
+Epoch [59/300], Loss: 1.700101, Time: 6572.16s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch58.png
+Epoch 58 Complete | Loss: 1.700101
+Epoch 59 | Batch 0 | Avg Loss: 1.624002 | Grad Norm: 1.5532 | Scale: 131072 | Skipped: 2
+Epoch 59 | Batch 100 | Avg Loss: 1.701037 | Grad Norm: 1.1793 | Scale: 131072 | Skipped: 2
+Epoch 59 | Batch 200 | Avg Loss: 1.697919 | Grad Norm: 0.5569 | Scale: 131072 | Skipped: 2
+Epoch [60/300], Loss: 1.698598, Time: 6682.86s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_60.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch59.png
+Epoch 59 Complete | Loss: 1.698598
+Epoch 60 | Batch 0 | Avg Loss: 1.753223 | Grad Norm: 0.2078 | Scale: 131072 | Skipped: 2
+Epoch 60 | Batch 100 | Avg Loss: 1.701904 | Grad Norm: 0.9291 | Scale: 131072 | Skipped: 2
+Epoch 60 | Batch 200 | Avg Loss: 1.693900 | Grad Norm: 1.0186 | Scale: 131072 | Skipped: 2
+Epoch [61/300], Loss: 1.696673, Time: 6793.73s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch60.png
+Epoch 60 Complete | Loss: 1.696673
+Epoch 61 | Batch 0 | Avg Loss: 1.775162 | Grad Norm: 1.8276 | Scale: 131072 | Skipped: 2
+Epoch 61 | Batch 100 | Avg Loss: 1.706984 | Grad Norm: 0.6030 | Scale: 131072 | Skipped: 2
+Epoch 61 | Batch 200 | Avg Loss: 1.704416 | Grad Norm: 0.3085 | Scale: 131072 | Skipped: 2
+Epoch [62/300], Loss: 1.702487, Time: 6904.18s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch61.png
+Epoch 61 Complete | Loss: 1.702487
+Epoch 62 | Batch 0 | Avg Loss: 1.709034 | Grad Norm: 1.4398 | Scale: 131072 | Skipped: 2
+Epoch 62 | Batch 100 | Avg Loss: 1.701816 | Grad Norm: 0.7368 | Scale: 131072 | Skipped: 2
+Epoch 62 | Batch 200 | Avg Loss: 1.707074 | Grad Norm: 1.3193 | Scale: 131072 | Skipped: 2
+Epoch [63/300], Loss: 1.710869, Time: 7014.63s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch62.png
+Epoch 62 Complete | Loss: 1.710869
+Epoch 63 | Batch 0 | Avg Loss: 1.648813 | Grad Norm: 0.3187 | Scale: 131072 | Skipped: 2
+Epoch 63 | Batch 100 | Avg Loss: 1.679839 | Grad Norm: 0.6979 | Scale: 131072 | Skipped: 2
+Epoch 63 | Batch 200 | Avg Loss: 1.698894 | Grad Norm: 0.3191 | Scale: 131072 | Skipped: 2
+Epoch [64/300], Loss: 1.702961, Time: 7126.15s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch63.png
+Epoch 63 Complete | Loss: 1.702961
+Epoch 64 | Batch 0 | Avg Loss: 1.716284 | Grad Norm: 3.4263 | Scale: 131072 | Skipped: 2
+Epoch 64 | Batch 100 | Avg Loss: 1.721671 | Grad Norm: 0.3945 | Scale: 131072 | Skipped: 2
+Epoch 64 | Batch 200 | Avg Loss: 1.716058 | Grad Norm: 0.6807 | Scale: 131072 | Skipped: 2
+Epoch [65/300], Loss: 1.713431, Time: 7237.31s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch64.png
+Epoch 64 Complete | Loss: 1.713431
+Epoch 65 | Batch 0 | Avg Loss: 1.841859 | Grad Norm: 2.0025 | Scale: 131072 | Skipped: 2
+Epoch 65 | Batch 100 | Avg Loss: 1.692578 | Grad Norm: 0.1992 | Scale: 131072 | Skipped: 2
+Epoch 65 | Batch 200 | Avg Loss: 1.698504 | Grad Norm: 1.8122 | Scale: 131072 | Skipped: 2
+Epoch [66/300], Loss: 1.701196, Time: 7347.73s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch65.png
+Epoch 65 Complete | Loss: 1.701196
+Epoch 66 | Batch 0 | Avg Loss: 1.633964 | Grad Norm: 1.1712 | Scale: 262144 | Skipped: 2
+Epoch 66 | Batch 100 | Avg Loss: 1.710887 | Grad Norm: 0.8636 | Scale: 131072 | Skipped: 3
+Epoch 66 | Batch 200 | Avg Loss: 1.711848 | Grad Norm: 0.2493 | Scale: 131072 | Skipped: 3
+Epoch [67/300], Loss: 1.704161, Time: 7458.13s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch66.png
+Epoch 66 Complete | Loss: 1.704161
+Epoch 67 | Batch 0 | Avg Loss: 1.617590 | Grad Norm: 0.6333 | Scale: 131072 | Skipped: 3
+Epoch 67 | Batch 100 | Avg Loss: 1.694334 | Grad Norm: 0.1566 | Scale: 131072 | Skipped: 3
+Epoch 67 | Batch 200 | Avg Loss: 1.688784 | Grad Norm: 1.4261 | Scale: 131072 | Skipped: 3
+Epoch [68/300], Loss: 1.688471, Time: 7568.92s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch67.png
+Epoch 67 Complete | Loss: 1.688471
+Epoch 68 | Batch 0 | Avg Loss: 1.773248 | Grad Norm: 0.7577 | Scale: 131072 | Skipped: 3
+Epoch 68 | Batch 100 | Avg Loss: 1.702989 | Grad Norm: 1.8568 | Scale: 131072 | Skipped: 3
+Epoch 68 | Batch 200 | Avg Loss: 1.694727 | Grad Norm: 1.2035 | Scale: 131072 | Skipped: 3
+Epoch [69/300], Loss: 1.695925, Time: 7679.67s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch68.png
+Epoch 68 Complete | Loss: 1.695925
+Epoch 69 | Batch 0 | Avg Loss: 1.786837 | Grad Norm: 1.7044 | Scale: 131072 | Skipped: 3
+Epoch 69 | Batch 100 | Avg Loss: 1.695989 | Grad Norm: 1.3949 | Scale: 131072 | Skipped: 3
+Epoch 69 | Batch 200 | Avg Loss: 1.700939 | Grad Norm: 0.4023 | Scale: 131072 | Skipped: 3
+Epoch [70/300], Loss: 1.694469, Time: 7790.32s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_70.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch69.png
+Epoch 69 Complete | Loss: 1.694469
+Epoch 70 | Batch 0 | Avg Loss: 1.753925 | Grad Norm: 1.7463 | Scale: 131072 | Skipped: 3
+Epoch 70 | Batch 100 | Avg Loss: 1.697858 | Grad Norm: 0.4358 | Scale: 131072 | Skipped: 3
+Epoch 70 | Batch 200 | Avg Loss: 1.696036 | Grad Norm: 0.4270 | Scale: 131072 | Skipped: 3
+Epoch [71/300], Loss: 1.692063, Time: 7902.16s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch70.png
+Epoch 70 Complete | Loss: 1.692063
+Epoch 71 | Batch 0 | Avg Loss: 1.731238 | Grad Norm: 0.8944 | Scale: 131072 | Skipped: 3
+Epoch 71 | Batch 100 | Avg Loss: 1.704328 | Grad Norm: 1.9403 | Scale: 131072 | Skipped: 3
+Epoch 71 | Batch 200 | Avg Loss: 1.699668 | Grad Norm: 0.6746 | Scale: 131072 | Skipped: 3
+Epoch [72/300], Loss: 1.702213, Time: 8013.29s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch71.png
+Epoch 71 Complete | Loss: 1.702213
+Epoch 72 | Batch 0 | Avg Loss: 1.623403 | Grad Norm: 0.9783 | Scale: 131072 | Skipped: 3
+Epoch 72 | Batch 100 | Avg Loss: 1.692111 | Grad Norm: 1.7735 | Scale: 131072 | Skipped: 3
+Epoch 72 | Batch 200 | Avg Loss: 1.694008 | Grad Norm: 0.5968 | Scale: 131072 | Skipped: 3
+Epoch [73/300], Loss: 1.697613, Time: 8123.77s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch72.png
+Epoch 72 Complete | Loss: 1.697613
+Epoch 73 | Batch 0 | Avg Loss: 1.688307 | Grad Norm: 0.3546 | Scale: 131072 | Skipped: 3
+Epoch 73 | Batch 100 | Avg Loss: 1.701162 | Grad Norm: 0.6051 | Scale: 262144 | Skipped: 3
+Epoch 73 | Batch 200 | Avg Loss: 1.702084 | Grad Norm: 0.4026 | Scale: 262144 | Skipped: 3
+Epoch [74/300], Loss: 1.699553, Time: 8234.17s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch73.png
+Epoch 73 Complete | Loss: 1.699553
+Epoch 74 | Batch 0 | Avg Loss: 1.832389 | Grad Norm: 1.8186 | Scale: 262144 | Skipped: 3
+Epoch 74 | Batch 100 | Avg Loss: 1.686958 | Grad Norm: 0.6125 | Scale: 131072 | Skipped: 4
+Epoch 74 | Batch 200 | Avg Loss: 1.689462 | Grad Norm: 0.8943 | Scale: 131072 | Skipped: 4
+Epoch [75/300], Loss: 1.691111, Time: 8344.59s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch74.png
+Epoch 74 Complete | Loss: 1.691111
+Epoch 75 | Batch 0 | Avg Loss: 1.839051 | Grad Norm: 0.9003 | Scale: 131072 | Skipped: 4
+Epoch 75 | Batch 100 | Avg Loss: 1.703178 | Grad Norm: 0.2899 | Scale: 131072 | Skipped: 4
+Epoch 75 | Batch 200 | Avg Loss: 1.694891 | Grad Norm: 0.5827 | Scale: 131072 | Skipped: 4
+Epoch [76/300], Loss: 1.696772, Time: 8455.05s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch75.png
+Epoch 75 Complete | Loss: 1.696772
+Epoch 76 | Batch 0 | Avg Loss: 1.685215 | Grad Norm: 0.2576 | Scale: 131072 | Skipped: 4
+Epoch 76 | Batch 100 | Avg Loss: 1.707108 | Grad Norm: 1.0191 | Scale: 131072 | Skipped: 4
+Epoch 76 | Batch 200 | Avg Loss: 1.705700 | Grad Norm: 0.8855 | Scale: 65536 | Skipped: 5
+Epoch [77/300], Loss: 1.703539, Time: 8565.47s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch76.png
+Epoch 76 Complete | Loss: 1.703539
+Epoch 77 | Batch 0 | Avg Loss: 1.650172 | Grad Norm: 1.3802 | Scale: 65536 | Skipped: 5
+Epoch 77 | Batch 100 | Avg Loss: 1.666726 | Grad Norm: 2.0748 | Scale: 65536 | Skipped: 5
+Epoch 77 | Batch 200 | Avg Loss: 1.686576 | Grad Norm: 0.2869 | Scale: 65536 | Skipped: 5
+Epoch [78/300], Loss: 1.690321, Time: 8676.32s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch77.png
+Epoch 77 Complete | Loss: 1.690321
+Epoch 78 | Batch 0 | Avg Loss: 1.757162 | Grad Norm: 1.3173 | Scale: 65536 | Skipped: 5
+Epoch 78 | Batch 100 | Avg Loss: 1.703130 | Grad Norm: 0.2715 | Scale: 65536 | Skipped: 5
+Epoch 78 | Batch 200 | Avg Loss: 1.691951 | Grad Norm: 1.8311 | Scale: 65536 | Skipped: 5
+Epoch [79/300], Loss: 1.686713, Time: 8786.83s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch78.png
+Epoch 78 Complete | Loss: 1.686713
+Epoch 79 | Batch 0 | Avg Loss: 1.610530 | Grad Norm: 0.6567 | Scale: 65536 | Skipped: 5
+Epoch 79 | Batch 100 | Avg Loss: 1.683826 | Grad Norm: 2.1884 | Scale: 65536 | Skipped: 5
+Epoch 79 | Batch 200 | Avg Loss: 1.681341 | Grad Norm: 0.2574 | Scale: 65536 | Skipped: 5
+Epoch [80/300], Loss: 1.682788, Time: 8897.36s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved checkpoint: checkpoints/melcond_transformer_epoch_80.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch79.png
+Epoch 79 Complete | Loss: 1.682788
+Epoch 80 | Batch 0 | Avg Loss: 1.699567 | Grad Norm: 0.5077 | Scale: 65536 | Skipped: 5
+Epoch 80 | Batch 100 | Avg Loss: 1.690089 | Grad Norm: 0.5509 | Scale: 65536 | Skipped: 5
+Epoch 80 | Batch 200 | Avg Loss: 1.689718 | Grad Norm: 1.6674 | Scale: 65536 | Skipped: 5
+Epoch [81/300], Loss: 1.689075, Time: 9008.04s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch80.png
+Epoch 80 Complete | Loss: 1.689075
+Epoch 81 | Batch 0 | Avg Loss: 1.699277 | Grad Norm: 0.3369 | Scale: 65536 | Skipped: 5
+Epoch 81 | Batch 100 | Avg Loss: 1.698642 | Grad Norm: 0.9237 | Scale: 65536 | Skipped: 5
+Epoch 81 | Batch 200 | Avg Loss: 1.693721 | Grad Norm: 2.0787 | Scale: 65536 | Skipped: 5
+Epoch [82/300], Loss: 1.699301, Time: 9118.47s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch81.png
+Epoch 81 Complete | Loss: 1.699301
+Epoch 82 | Batch 0 | Avg Loss: 1.694619 | Grad Norm: 0.1395 | Scale: 65536 | Skipped: 5
+Epoch 82 | Batch 100 | Avg Loss: 1.684854 | Grad Norm: 0.9897 | Scale: 65536 | Skipped: 5
+Epoch 82 | Batch 200 | Avg Loss: 1.687684 | Grad Norm: 0.7731 | Scale: 65536 | Skipped: 5
+Epoch [83/300], Loss: 1.689897, Time: 9228.94s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch82.png
+Epoch 82 Complete | Loss: 1.689897
+Epoch 83 | Batch 0 | Avg Loss: 1.673181 | Grad Norm: 0.7352 | Scale: 65536 | Skipped: 5
+Epoch 83 | Batch 100 | Avg Loss: 1.695526 | Grad Norm: 0.6867 | Scale: 65536 | Skipped: 5
+Epoch 83 | Batch 200 | Avg Loss: 1.695755 | Grad Norm: 0.7892 | Scale: 65536 | Skipped: 5
+Epoch [84/300], Loss: 1.693597, Time: 9339.40s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch83.png
+Epoch 83 Complete | Loss: 1.693597
+Epoch 84 | Batch 0 | Avg Loss: 1.775457 | Grad Norm: 2.4749 | Scale: 131072 | Skipped: 5
+Epoch 84 | Batch 100 | Avg Loss: 1.692500 | Grad Norm: 0.6837 | Scale: 131072 | Skipped: 5
+Epoch 84 | Batch 200 | Avg Loss: 1.684137 | Grad Norm: 0.3242 | Scale: 131072 | Skipped: 5
+Epoch [85/300], Loss: 1.681781, Time: 9450.29s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch84.png
+Epoch 84 Complete | Loss: 1.681781
+Epoch 85 | Batch 0 | Avg Loss: 1.736558 | Grad Norm: 0.1526 | Scale: 131072 | Skipped: 5
+Epoch 85 | Batch 100 | Avg Loss: 1.690127 | Grad Norm: 1.2235 | Scale: 131072 | Skipped: 5
+Epoch 85 | Batch 200 | Avg Loss: 1.693575 | Grad Norm: 0.1451 | Scale: 131072 | Skipped: 5
+Epoch [86/300], Loss: 1.695642, Time: 9561.42s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch85.png
+Epoch 85 Complete | Loss: 1.695642
+Epoch 86 | Batch 0 | Avg Loss: 1.610767 | Grad Norm: 0.8837 | Scale: 131072 | Skipped: 5
+Epoch 86 | Batch 100 | Avg Loss: 1.688350 | Grad Norm: 1.0959 | Scale: 131072 | Skipped: 5
+Epoch 86 | Batch 200 | Avg Loss: 1.692104 | Grad Norm: 0.9914 | Scale: 131072 | Skipped: 5
+Epoch [87/300], Loss: 1.693389, Time: 9672.28s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch86.png
+Epoch 86 Complete | Loss: 1.693389
+Epoch 87 | Batch 0 | Avg Loss: 1.572812 | Grad Norm: 0.7221 | Scale: 131072 | Skipped: 5
+Epoch 87 | Batch 100 | Avg Loss: 1.683611 | Grad Norm: 1.0074 | Scale: 131072 | Skipped: 5
+Epoch 87 | Batch 200 | Avg Loss: 1.691272 | Grad Norm: 0.3757 | Scale: 131072 | Skipped: 5
+Epoch [88/300], Loss: 1.691908, Time: 9783.29s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch87.png
+Epoch 87 Complete | Loss: 1.691908
+Epoch 88 | Batch 0 | Avg Loss: 1.920453 | Grad Norm: 3.5763 | Scale: 131072 | Skipped: 5
+Epoch 88 | Batch 100 | Avg Loss: 1.673365 | Grad Norm: 0.4869 | Scale: 131072 | Skipped: 5
+Epoch 88 | Batch 200 | Avg Loss: 1.683722 | Grad Norm: 0.5074 | Scale: 131072 | Skipped: 5
+Epoch [89/300], Loss: 1.683265, Time: 9894.27s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch88.png
+Epoch 88 Complete | Loss: 1.683265
+Epoch 89 | Batch 0 | Avg Loss: 1.627179 | Grad Norm: 0.6438 | Scale: 131072 | Skipped: 5
+Epoch 89 | Batch 100 | Avg Loss: 1.692191 | Grad Norm: 0.2302 | Scale: 131072 | Skipped: 5
+Epoch 89 | Batch 200 | Avg Loss: 1.689657 | Grad Norm: 2.4294 | Scale: 131072 | Skipped: 5
+Epoch [90/300], Loss: 1.688877, Time: 10005.23s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_90.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch89.png
+Epoch 89 Complete | Loss: 1.688877
+Epoch 90 | Batch 0 | Avg Loss: 1.635826 | Grad Norm: 1.1959 | Scale: 131072 | Skipped: 5
+Epoch 90 | Batch 100 | Avg Loss: 1.694632 | Grad Norm: 0.9430 | Scale: 131072 | Skipped: 5
+Epoch 90 | Batch 200 | Avg Loss: 1.697353 | Grad Norm: 0.4116 | Scale: 131072 | Skipped: 5
+Epoch [91/300], Loss: 1.692768, Time: 10116.32s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch90.png
+Epoch 90 Complete | Loss: 1.692768
+Epoch 91 | Batch 0 | Avg Loss: 1.680430 | Grad Norm: 0.4567 | Scale: 131072 | Skipped: 5
+Epoch 91 | Batch 100 | Avg Loss: 1.677399 | Grad Norm: 0.3592 | Scale: 262144 | Skipped: 5
+Epoch 91 | Batch 200 | Avg Loss: 1.683902 | Grad Norm: 0.9236 | Scale: 131072 | Skipped: 6
+Epoch [92/300], Loss: 1.689103, Time: 10227.28s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch91.png
+Epoch 91 Complete | Loss: 1.689103
+Epoch 92 | Batch 0 | Avg Loss: 1.764372 | Grad Norm: 1.1592 | Scale: 65536 | Skipped: 7
+Epoch 92 | Batch 100 | Avg Loss: 1.688009 | Grad Norm: 0.3308 | Scale: 65536 | Skipped: 7
+Epoch 92 | Batch 200 | Avg Loss: 1.690104 | Grad Norm: 0.6118 | Scale: 65536 | Skipped: 7
+Epoch [93/300], Loss: 1.693273, Time: 10338.20s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch92.png
+Epoch 92 Complete | Loss: 1.693273
+Epoch 93 | Batch 0 | Avg Loss: 1.640539 | Grad Norm: 0.6435 | Scale: 65536 | Skipped: 7
+Epoch 93 | Batch 100 | Avg Loss: 1.695788 | Grad Norm: 0.2036 | Scale: 65536 | Skipped: 7
+Epoch 93 | Batch 200 | Avg Loss: 1.677194 | Grad Norm: 1.1026 | Scale: 65536 | Skipped: 7
+Epoch [94/300], Loss: 1.681144, Time: 10449.25s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch93.png
+Epoch 93 Complete | Loss: 1.681144
+Epoch 94 | Batch 0 | Avg Loss: 1.590899 | Grad Norm: 1.1595 | Scale: 65536 | Skipped: 7
+Epoch 94 | Batch 100 | Avg Loss: 1.685091 | Grad Norm: 1.3762 | Scale: 65536 | Skipped: 7
+Epoch 94 | Batch 200 | Avg Loss: 1.685725 | Grad Norm: 0.9446 | Scale: 65536 | Skipped: 7
+Epoch [95/300], Loss: 1.683844, Time: 10560.38s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch94.png
+Epoch 94 Complete | Loss: 1.683844
+Epoch 95 | Batch 0 | Avg Loss: 1.766604 | Grad Norm: 0.1879 | Scale: 65536 | Skipped: 7
+Epoch 95 | Batch 100 | Avg Loss: 1.704873 | Grad Norm: 0.8738 | Scale: 65536 | Skipped: 7
+Epoch 95 | Batch 200 | Avg Loss: 1.691393 | Grad Norm: 0.9482 | Scale: 65536 | Skipped: 7
+Epoch [96/300], Loss: 1.687345, Time: 10670.68s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch95.png
+Epoch 95 Complete | Loss: 1.687345
+Epoch 96 | Batch 0 | Avg Loss: 1.712140 | Grad Norm: 0.7169 | Scale: 65536 | Skipped: 7
+Epoch 96 | Batch 100 | Avg Loss: 1.690282 | Grad Norm: 1.1721 | Scale: 65536 | Skipped: 7
+Epoch 96 | Batch 200 | Avg Loss: 1.692553 | Grad Norm: 0.1775 | Scale: 65536 | Skipped: 7
+Epoch [97/300], Loss: 1.689763, Time: 10780.92s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch96.png
+Epoch 96 Complete | Loss: 1.689763
+Epoch 97 | Batch 0 | Avg Loss: 1.687882 | Grad Norm: 0.7720 | Scale: 65536 | Skipped: 7
+Epoch 97 | Batch 100 | Avg Loss: 1.698165 | Grad Norm: 0.7956 | Scale: 65536 | Skipped: 7
+Epoch 97 | Batch 200 | Avg Loss: 1.686141 | Grad Norm: 1.0015 | Scale: 65536 | Skipped: 7
+Epoch [98/300], Loss: 1.681479, Time: 10891.18s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch97.png
+Epoch 97 Complete | Loss: 1.681479
+Epoch 98 | Batch 0 | Avg Loss: 1.646338 | Grad Norm: 3.0823 | Scale: 65536 | Skipped: 7
+Epoch 98 | Batch 100 | Avg Loss: 1.684529 | Grad Norm: 1.1411 | Scale: 65536 | Skipped: 7
+Epoch 98 | Batch 200 | Avg Loss: 1.682928 | Grad Norm: 0.8374 | Scale: 65536 | Skipped: 7
+Epoch [99/300], Loss: 1.680506, Time: 11001.55s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch98.png
+Epoch 98 Complete | Loss: 1.680506
+Epoch 99 | Batch 0 | Avg Loss: 1.640578 | Grad Norm: 0.2584 | Scale: 65536 | Skipped: 7
+Epoch 99 | Batch 100 | Avg Loss: 1.682692 | Grad Norm: 0.8924 | Scale: 131072 | Skipped: 7
+Epoch 99 | Batch 200 | Avg Loss: 1.677242 | Grad Norm: 0.5656 | Scale: 131072 | Skipped: 7
+Epoch [100/300], Loss: 1.677519, Time: 11111.88s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved checkpoint: checkpoints/melcond_transformer_epoch_100.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch99.png
+Epoch 99 Complete | Loss: 1.677519
+Epoch 100 | Batch 0 | Avg Loss: 1.749380 | Grad Norm: 0.6594 | Scale: 131072 | Skipped: 7
+Epoch 100 | Batch 100 | Avg Loss: 1.692469 | Grad Norm: 0.1706 | Scale: 131072 | Skipped: 7
+Epoch 100 | Batch 200 | Avg Loss: 1.690196 | Grad Norm: 1.6786 | Scale: 131072 | Skipped: 7
+Epoch [101/300], Loss: 1.692358, Time: 11222.50s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch100.png
+Epoch 100 Complete | Loss: 1.692358
+Epoch 101 | Batch 0 | Avg Loss: 1.619556 | Grad Norm: 1.0896 | Scale: 131072 | Skipped: 7
+Epoch 101 | Batch 100 | Avg Loss: 1.689401 | Grad Norm: 0.1843 | Scale: 131072 | Skipped: 7
+Epoch 101 | Batch 200 | Avg Loss: 1.689093 | Grad Norm: 0.8297 | Scale: 131072 | Skipped: 7
+Epoch [102/300], Loss: 1.688025, Time: 11332.90s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch101.png
+Epoch 101 Complete | Loss: 1.688025
+Epoch 102 | Batch 0 | Avg Loss: 1.817541 | Grad Norm: 1.9287 | Scale: 131072 | Skipped: 7
+Epoch 102 | Batch 100 | Avg Loss: 1.672150 | Grad Norm: 0.4443 | Scale: 131072 | Skipped: 7
+Epoch 102 | Batch 200 | Avg Loss: 1.676160 | Grad Norm: 0.1729 | Scale: 131072 | Skipped: 7
+Epoch [103/300], Loss: 1.675041, Time: 11444.51s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch102.png
+Epoch 102 Complete | Loss: 1.675041
+Epoch 103 | Batch 0 | Avg Loss: 1.495980 | Grad Norm: 0.7630 | Scale: 131072 | Skipped: 7
+Epoch 103 | Batch 100 | Avg Loss: 1.679310 | Grad Norm: 0.1963 | Scale: 131072 | Skipped: 7
+Epoch 103 | Batch 200 | Avg Loss: 1.680577 | Grad Norm: 0.3334 | Scale: 131072 | Skipped: 7
+Epoch [104/300], Loss: 1.680364, Time: 11555.23s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch103.png
+Epoch 103 Complete | Loss: 1.680364
+Epoch 104 | Batch 0 | Avg Loss: 1.787814 | Grad Norm: 0.2491 | Scale: 131072 | Skipped: 7
+Epoch 104 | Batch 100 | Avg Loss: 1.678227 | Grad Norm: 0.6191 | Scale: 131072 | Skipped: 7
+Epoch 104 | Batch 200 | Avg Loss: 1.679819 | Grad Norm: 0.4919 | Scale: 131072 | Skipped: 7
+Epoch [105/300], Loss: 1.681654, Time: 11665.61s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch104.png
+Epoch 104 Complete | Loss: 1.681654
+Epoch 105 | Batch 0 | Avg Loss: 1.672503 | Grad Norm: 1.2964 | Scale: 131072 | Skipped: 7
+Epoch 105 | Batch 100 | Avg Loss: 1.676028 | Grad Norm: 1.5458 | Scale: 131072 | Skipped: 7
+Epoch 105 | Batch 200 | Avg Loss: 1.681787 | Grad Norm: 0.3447 | Scale: 131072 | Skipped: 7
+Epoch [106/300], Loss: 1.683267, Time: 11776.20s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch105.png
+Epoch 105 Complete | Loss: 1.683267
+Epoch 106 | Batch 0 | Avg Loss: 1.949130 | Grad Norm: 1.5915 | Scale: 131072 | Skipped: 7
+Epoch 106 | Batch 100 | Avg Loss: 1.684691 | Grad Norm: 0.3896 | Scale: 131072 | Skipped: 7
+Epoch 106 | Batch 200 | Avg Loss: 1.694149 | Grad Norm: 0.7432 | Scale: 131072 | Skipped: 8
+Epoch [107/300], Loss: 1.689526, Time: 11886.70s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch106.png
+Epoch 106 Complete | Loss: 1.689526
+Epoch 107 | Batch 0 | Avg Loss: 1.546039 | Grad Norm: 0.1849 | Scale: 131072 | Skipped: 8
+Epoch 107 | Batch 100 | Avg Loss: 1.680965 | Grad Norm: 0.3580 | Scale: 131072 | Skipped: 8
+Epoch 107 | Batch 200 | Avg Loss: 1.681546 | Grad Norm: 0.5925 | Scale: 131072 | Skipped: 8
+Epoch [108/300], Loss: 1.682502, Time: 11997.80s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch107.png
+Epoch 107 Complete | Loss: 1.682502
+Epoch 108 | Batch 0 | Avg Loss: 1.633329 | Grad Norm: 0.4258 | Scale: 131072 | Skipped: 8
+Epoch 108 | Batch 100 | Avg Loss: 1.701827 | Grad Norm: 0.2370 | Scale: 131072 | Skipped: 8
+Epoch 108 | Batch 200 | Avg Loss: 1.699763 | Grad Norm: 0.4604 | Scale: 131072 | Skipped: 8
+Epoch [109/300], Loss: 1.697059, Time: 12108.43s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch108.png
+Epoch 108 Complete | Loss: 1.697059
+Epoch 109 | Batch 0 | Avg Loss: 1.748454 | Grad Norm: 0.1945 | Scale: 131072 | Skipped: 8
+Epoch 109 | Batch 100 | Avg Loss: 1.660151 | Grad Norm: 0.3463 | Scale: 131072 | Skipped: 8
+Epoch 109 | Batch 200 | Avg Loss: 1.671079 | Grad Norm: 1.1061 | Scale: 131072 | Skipped: 8
+Epoch [110/300], Loss: 1.678606, Time: 12218.90s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_110.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch109.png
+Epoch 109 Complete | Loss: 1.678606
+Epoch 110 | Batch 0 | Avg Loss: 1.582340 | Grad Norm: 0.1221 | Scale: 131072 | Skipped: 8
+Epoch 110 | Batch 100 | Avg Loss: 1.681647 | Grad Norm: 1.3527 | Scale: 131072 | Skipped: 8
+Epoch 110 | Batch 200 | Avg Loss: 1.680889 | Grad Norm: 0.2941 | Scale: 131072 | Skipped: 8
+Epoch [111/300], Loss: 1.679417, Time: 12329.56s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch110.png
+Epoch 110 Complete | Loss: 1.679417
+Epoch 111 | Batch 0 | Avg Loss: 1.844838 | Grad Norm: 1.6361 | Scale: 131072 | Skipped: 8
+Epoch 111 | Batch 100 | Avg Loss: 1.684903 | Grad Norm: 0.7103 | Scale: 131072 | Skipped: 8
+Epoch 111 | Batch 200 | Avg Loss: 1.670641 | Grad Norm: 0.1202 | Scale: 131072 | Skipped: 8
+Epoch [112/300], Loss: 1.665065, Time: 12440.03s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch111.png
+Epoch 111 Complete | Loss: 1.665065
+Epoch 112 | Batch 0 | Avg Loss: 1.619180 | Grad Norm: 0.4211 | Scale: 131072 | Skipped: 8
+Epoch 112 | Batch 100 | Avg Loss: 1.677186 | Grad Norm: 0.9112 | Scale: 131072 | Skipped: 8
+Epoch 112 | Batch 200 | Avg Loss: 1.674196 | Grad Norm: 0.2039 | Scale: 131072 | Skipped: 8
+Epoch [113/300], Loss: 1.678828, Time: 12550.68s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch112.png
+Epoch 112 Complete | Loss: 1.678828
+Epoch 113 | Batch 0 | Avg Loss: 1.576598 | Grad Norm: 0.2530 | Scale: 131072 | Skipped: 8
+Epoch 113 | Batch 100 | Avg Loss: 1.704224 | Grad Norm: 0.3784 | Scale: 131072 | Skipped: 8
+Epoch 113 | Batch 200 | Avg Loss: 1.690629 | Grad Norm: 0.4114 | Scale: 131072 | Skipped: 8
+Epoch [114/300], Loss: 1.687480, Time: 12660.91s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch113.png
+Epoch 113 Complete | Loss: 1.687480
+Epoch 114 | Batch 0 | Avg Loss: 1.746380 | Grad Norm: 0.4630 | Scale: 262144 | Skipped: 8
+Epoch 114 | Batch 100 | Avg Loss: 1.649818 | Grad Norm: 0.9958 | Scale: 131072 | Skipped: 9
+Epoch 114 | Batch 200 | Avg Loss: 1.662806 | Grad Norm: 1.5606 | Scale: 131072 | Skipped: 9
+Epoch [115/300], Loss: 1.672249, Time: 12771.19s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch114.png
+Epoch 114 Complete | Loss: 1.672249
+Epoch 115 | Batch 0 | Avg Loss: 1.586151 | Grad Norm: 0.8031 | Scale: 131072 | Skipped: 9
+Epoch 115 | Batch 100 | Avg Loss: 1.683765 | Grad Norm: 0.6505 | Scale: 131072 | Skipped: 9
+Epoch 115 | Batch 200 | Avg Loss: 1.691133 | Grad Norm: 0.3748 | Scale: 131072 | Skipped: 9
+Epoch [116/300], Loss: 1.685924, Time: 12881.47s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch115.png
+Epoch 115 Complete | Loss: 1.685924
+Epoch 116 | Batch 0 | Avg Loss: 1.637749 | Grad Norm: 0.2862 | Scale: 131072 | Skipped: 9
+Epoch 116 | Batch 100 | Avg Loss: 1.674812 | Grad Norm: 0.7755 | Scale: 131072 | Skipped: 9
+Epoch 116 | Batch 200 | Avg Loss: 1.676227 | Grad Norm: 0.5108 | Scale: 131072 | Skipped: 9
+Epoch [117/300], Loss: 1.675421, Time: 12991.83s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch116.png
+Epoch 116 Complete | Loss: 1.675421
+Epoch 117 | Batch 0 | Avg Loss: 1.643372 | Grad Norm: 0.1727 | Scale: 131072 | Skipped: 9
+Epoch 117 | Batch 100 | Avg Loss: 1.708011 | Grad Norm: 0.4745 | Scale: 131072 | Skipped: 9
+Epoch 117 | Batch 200 | Avg Loss: 1.689898 | Grad Norm: 1.0476 | Scale: 131072 | Skipped: 9
+Epoch [118/300], Loss: 1.686307, Time: 13102.15s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch117.png
+Epoch 117 Complete | Loss: 1.686307
+Epoch 118 | Batch 0 | Avg Loss: 1.568190 | Grad Norm: 1.6387 | Scale: 131072 | Skipped: 9
+Epoch 118 | Batch 100 | Avg Loss: 1.683480 | Grad Norm: 1.3369 | Scale: 131072 | Skipped: 9
+Epoch 118 | Batch 200 | Avg Loss: 1.682537 | Grad Norm: 1.2190 | Scale: 131072 | Skipped: 9
+Epoch [119/300], Loss: 1.681105, Time: 13212.56s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch118.png
+Epoch 118 Complete | Loss: 1.681105
+Epoch 119 | Batch 0 | Avg Loss: 1.690194 | Grad Norm: 1.5841 | Scale: 131072 | Skipped: 9
+Epoch 119 | Batch 100 | Avg Loss: 1.675583 | Grad Norm: 0.9189 | Scale: 131072 | Skipped: 9
+Epoch 119 | Batch 200 | Avg Loss: 1.682828 | Grad Norm: 0.8711 | Scale: 131072 | Skipped: 9
+Epoch [120/300], Loss: 1.683705, Time: 13322.91s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_120.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch119.png
+Epoch 119 Complete | Loss: 1.683705
+Epoch 120 | Batch 0 | Avg Loss: 1.754711 | Grad Norm: 0.1773 | Scale: 131072 | Skipped: 9
+Epoch 120 | Batch 100 | Avg Loss: 1.694765 | Grad Norm: 0.4608 | Scale: 131072 | Skipped: 9
+Epoch 120 | Batch 200 | Avg Loss: 1.695792 | Grad Norm: 1.5140 | Scale: 131072 | Skipped: 9
+Epoch [121/300], Loss: 1.691622, Time: 13433.48s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch120.png
+Epoch 120 Complete | Loss: 1.691622
+Epoch 121 | Batch 0 | Avg Loss: 1.577431 | Grad Norm: 0.7219 | Scale: 131072 | Skipped: 9
+Epoch 121 | Batch 100 | Avg Loss: 1.681898 | Grad Norm: 1.2351 | Scale: 262144 | Skipped: 9
+Epoch 121 | Batch 200 | Avg Loss: 1.674234 | Grad Norm: 0.3344 | Scale: 262144 | Skipped: 9
+Epoch [122/300], Loss: 1.672310, Time: 13543.93s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch121.png
+Epoch 121 Complete | Loss: 1.672310
+Epoch 122 | Batch 0 | Avg Loss: 1.818515 | Grad Norm: 1.5862 | Scale: 262144 | Skipped: 9
+Epoch 122 | Batch 100 | Avg Loss: 1.679193 | Grad Norm: 0.6188 | Scale: 262144 | Skipped: 9
+Epoch 122 | Batch 200 | Avg Loss: 1.682407 | Grad Norm: 0.2800 | Scale: 131072 | Skipped: 10
+Epoch [123/300], Loss: 1.675938, Time: 13654.73s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch122.png
+Epoch 122 Complete | Loss: 1.675938
+Epoch 123 | Batch 0 | Avg Loss: 1.758109 | Grad Norm: 1.0092 | Scale: 131072 | Skipped: 10
+Epoch 123 | Batch 100 | Avg Loss: 1.691626 | Grad Norm: 0.2788 | Scale: 131072 | Skipped: 10
+Epoch 123 | Batch 200 | Avg Loss: 1.682727 | Grad Norm: 0.1933 | Scale: 131072 | Skipped: 10
+Epoch [124/300], Loss: 1.678871, Time: 13764.95s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch123.png
+Epoch 123 Complete | Loss: 1.678871
+Epoch 124 | Batch 0 | Avg Loss: 1.673471 | Grad Norm: 1.0869 | Scale: 131072 | Skipped: 10
+Epoch 124 | Batch 100 | Avg Loss: 1.685790 | Grad Norm: 0.9932 | Scale: 131072 | Skipped: 10
+Epoch 124 | Batch 200 | Avg Loss: 1.680539 | Grad Norm: 0.6353 | Scale: 131072 | Skipped: 10
+Epoch [125/300], Loss: 1.680883, Time: 13875.28s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch124.png
+Epoch 124 Complete | Loss: 1.680883
+Epoch 125 | Batch 0 | Avg Loss: 1.775739 | Grad Norm: 0.4102 | Scale: 131072 | Skipped: 10
+Epoch 125 | Batch 100 | Avg Loss: 1.672813 | Grad Norm: 1.3316 | Scale: 131072 | Skipped: 10
+Epoch 125 | Batch 200 | Avg Loss: 1.686173 | Grad Norm: 0.5112 | Scale: 131072 | Skipped: 10
+Epoch [126/300], Loss: 1.684419, Time: 13985.54s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch125.png
+Epoch 125 Complete | Loss: 1.684419
+Epoch 126 | Batch 0 | Avg Loss: 1.847275 | Grad Norm: 0.4024 | Scale: 131072 | Skipped: 10
+Epoch 126 | Batch 100 | Avg Loss: 1.670858 | Grad Norm: 0.1719 | Scale: 131072 | Skipped: 10
+Epoch 126 | Batch 200 | Avg Loss: 1.678100 | Grad Norm: 0.2412 | Scale: 131072 | Skipped: 10
+Epoch [127/300], Loss: 1.676497, Time: 14095.98s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch126.png
+Epoch 126 Complete | Loss: 1.676497
+Epoch 127 | Batch 0 | Avg Loss: 1.833466 | Grad Norm: 1.0155 | Scale: 131072 | Skipped: 10
+Epoch 127 | Batch 100 | Avg Loss: 1.679784 | Grad Norm: 0.2149 | Scale: 131072 | Skipped: 10
+Epoch 127 | Batch 200 | Avg Loss: 1.675597 | Grad Norm: 0.2380 | Scale: 131072 | Skipped: 10
+Epoch [128/300], Loss: 1.670537, Time: 14206.44s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch127.png
+Epoch 127 Complete | Loss: 1.670537
+Epoch 128 | Batch 0 | Avg Loss: 1.463337 | Grad Norm: 0.0845 | Scale: 131072 | Skipped: 10
+Epoch 128 | Batch 100 | Avg Loss: 1.691323 | Grad Norm: 0.9461 | Scale: 131072 | Skipped: 10
+Epoch 128 | Batch 200 | Avg Loss: 1.696711 | Grad Norm: 0.1655 | Scale: 131072 | Skipped: 10
+Epoch [129/300], Loss: 1.691175, Time: 14316.95s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch128.png
+Epoch 128 Complete | Loss: 1.691175
+Epoch 129 | Batch 0 | Avg Loss: 1.562863 | Grad Norm: 0.6821 | Scale: 131072 | Skipped: 10
+Epoch 129 | Batch 100 | Avg Loss: 1.658305 | Grad Norm: 0.1553 | Scale: 131072 | Skipped: 10
+Epoch 129 | Batch 200 | Avg Loss: 1.671452 | Grad Norm: 0.7429 | Scale: 262144 | Skipped: 10
+Epoch [130/300], Loss: 1.676275, Time: 14427.62s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_130.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch129.png
+Epoch 129 Complete | Loss: 1.676275
+Epoch 130 | Batch 0 | Avg Loss: 1.554632 | Grad Norm: 0.5719 | Scale: 262144 | Skipped: 10
+Epoch 130 | Batch 100 | Avg Loss: 1.679899 | Grad Norm: 0.2271 | Scale: 131072 | Skipped: 11
+Epoch 130 | Batch 200 | Avg Loss: 1.678318 | Grad Norm: 0.5767 | Scale: 131072 | Skipped: 11
+Epoch [131/300], Loss: 1.681815, Time: 14538.34s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch130.png
+Epoch 130 Complete | Loss: 1.681815
+Epoch 131 | Batch 0 | Avg Loss: 1.893194 | Grad Norm: 0.4445 | Scale: 131072 | Skipped: 11
+Epoch 131 | Batch 100 | Avg Loss: 1.698387 | Grad Norm: 0.8031 | Scale: 131072 | Skipped: 11
+Epoch 131 | Batch 200 | Avg Loss: 1.689222 | Grad Norm: 1.8405 | Scale: 131072 | Skipped: 11
+Epoch [132/300], Loss: 1.683277, Time: 14648.95s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch131.png
+Epoch 131 Complete | Loss: 1.683277
+Epoch 132 | Batch 0 | Avg Loss: 1.872493 | Grad Norm: 1.6128 | Scale: 131072 | Skipped: 11
+Epoch 132 | Batch 100 | Avg Loss: 1.683271 | Grad Norm: 0.7867 | Scale: 131072 | Skipped: 11
+Epoch 132 | Batch 200 | Avg Loss: 1.682342 | Grad Norm: 0.2107 | Scale: 131072 | Skipped: 11
+Epoch [133/300], Loss: 1.679622, Time: 14759.57s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch132.png
+Epoch 132 Complete | Loss: 1.679622
+Epoch 133 | Batch 0 | Avg Loss: 1.645933 | Grad Norm: 0.9991 | Scale: 131072 | Skipped: 11
+Epoch 133 | Batch 100 | Avg Loss: 1.690119 | Grad Norm: 0.2192 | Scale: 131072 | Skipped: 11
+Epoch 133 | Batch 200 | Avg Loss: 1.694612 | Grad Norm: 0.2957 | Scale: 131072 | Skipped: 11
+Epoch [134/300], Loss: 1.688986, Time: 14870.44s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch133.png
+Epoch 133 Complete | Loss: 1.688986
+Epoch 134 | Batch 0 | Avg Loss: 1.642076 | Grad Norm: 0.3170 | Scale: 131072 | Skipped: 11
+Epoch 134 | Batch 100 | Avg Loss: 1.674546 | Grad Norm: 2.6742 | Scale: 131072 | Skipped: 11
+Epoch 134 | Batch 200 | Avg Loss: 1.680901 | Grad Norm: 0.5580 | Scale: 131072 | Skipped: 11
+Epoch [135/300], Loss: 1.681533, Time: 14981.70s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch134.png
+Epoch 134 Complete | Loss: 1.681533
+Epoch 135 | Batch 0 | Avg Loss: 1.829793 | Grad Norm: 0.3958 | Scale: 131072 | Skipped: 11
+Epoch 135 | Batch 100 | Avg Loss: 1.680016 | Grad Norm: 1.5380 | Scale: 131072 | Skipped: 11
+Epoch 135 | Batch 200 | Avg Loss: 1.675628 | Grad Norm: 0.5611 | Scale: 131072 | Skipped: 11
+Epoch [136/300], Loss: 1.682737, Time: 15092.85s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch135.png
+Epoch 135 Complete | Loss: 1.682737
+Epoch 136 | Batch 0 | Avg Loss: 1.702820 | Grad Norm: 1.1875 | Scale: 131072 | Skipped: 11
+Epoch 136 | Batch 100 | Avg Loss: 1.683317 | Grad Norm: 1.1421 | Scale: 131072 | Skipped: 11
+Epoch 136 | Batch 200 | Avg Loss: 1.679512 | Grad Norm: 2.3964 | Scale: 131072 | Skipped: 11
+Epoch [137/300], Loss: 1.682537, Time: 15203.84s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch136.png
+Epoch 136 Complete | Loss: 1.682537
+Epoch 137 | Batch 0 | Avg Loss: 1.766344 | Grad Norm: 1.1855 | Scale: 131072 | Skipped: 11
+Epoch 137 | Batch 100 | Avg Loss: 1.687233 | Grad Norm: 1.3196 | Scale: 131072 | Skipped: 11
+Epoch 137 | Batch 200 | Avg Loss: 1.674097 | Grad Norm: 0.5853 | Scale: 262144 | Skipped: 11
+Epoch [138/300], Loss: 1.677055, Time: 15314.84s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch137.png
+Epoch 137 Complete | Loss: 1.677055
+Epoch 138 | Batch 0 | Avg Loss: 1.617902 | Grad Norm: 0.6044 | Scale: 262144 | Skipped: 11
+Epoch 138 | Batch 100 | Avg Loss: 1.668183 | Grad Norm: 0.6837 | Scale: 262144 | Skipped: 11
+Epoch 138 | Batch 200 | Avg Loss: 1.678266 | Grad Norm: 0.2976 | Scale: 131072 | Skipped: 12
+Epoch [139/300], Loss: 1.677047, Time: 15425.83s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch138.png
+Epoch 138 Complete | Loss: 1.677047
+Epoch 139 | Batch 0 | Avg Loss: 1.572210 | Grad Norm: 0.5041 | Scale: 131072 | Skipped: 12
+Epoch 139 | Batch 100 | Avg Loss: 1.681670 | Grad Norm: 0.4870 | Scale: 131072 | Skipped: 12
+Epoch 139 | Batch 200 | Avg Loss: 1.682925 | Grad Norm: 0.2564 | Scale: 131072 | Skipped: 12
+Epoch [140/300], Loss: 1.684387, Time: 15536.49s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_140.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch139.png
+Epoch 139 Complete | Loss: 1.684387
+Epoch 140 | Batch 0 | Avg Loss: 1.529804 | Grad Norm: 0.0894 | Scale: 131072 | Skipped: 12
+Epoch 140 | Batch 100 | Avg Loss: 1.687990 | Grad Norm: 3.4656 | Scale: 131072 | Skipped: 12
+Epoch 140 | Batch 200 | Avg Loss: 1.690655 | Grad Norm: 0.3517 | Scale: 131072 | Skipped: 12
+Epoch [141/300], Loss: 1.685368, Time: 15646.96s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch140.png
+Epoch 140 Complete | Loss: 1.685368
+Epoch 141 | Batch 0 | Avg Loss: 1.781291 | Grad Norm: 0.3792 | Scale: 131072 | Skipped: 12
+Epoch 141 | Batch 100 | Avg Loss: 1.694428 | Grad Norm: 1.2926 | Scale: 131072 | Skipped: 12
+Epoch 141 | Batch 200 | Avg Loss: 1.685536 | Grad Norm: 0.7046 | Scale: 131072 | Skipped: 12
+Epoch [142/300], Loss: 1.684396, Time: 15757.69s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch141.png
+Epoch 141 Complete | Loss: 1.684396
+Epoch 142 | Batch 0 | Avg Loss: 1.514584 | Grad Norm: 0.3161 | Scale: 131072 | Skipped: 12
+Epoch 142 | Batch 100 | Avg Loss: 1.676586 | Grad Norm: 0.7448 | Scale: 131072 | Skipped: 12
+Epoch 142 | Batch 200 | Avg Loss: 1.683400 | Grad Norm: 0.7604 | Scale: 131072 | Skipped: 12
+Epoch [143/300], Loss: 1.682536, Time: 15868.70s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch142.png
+Epoch 142 Complete | Loss: 1.682536
+Epoch 143 | Batch 0 | Avg Loss: 1.553765 | Grad Norm: 0.3837 | Scale: 131072 | Skipped: 12
+Epoch 143 | Batch 100 | Avg Loss: 1.661656 | Grad Norm: 1.9446 | Scale: 131072 | Skipped: 12
+Epoch 143 | Batch 200 | Avg Loss: 1.673015 | Grad Norm: 0.7101 | Scale: 131072 | Skipped: 12
+Epoch [144/300], Loss: 1.680374, Time: 15979.30s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch143.png
+Epoch 143 Complete | Loss: 1.680374
+Epoch 144 | Batch 0 | Avg Loss: 1.781823 | Grad Norm: 0.7267 | Scale: 131072 | Skipped: 12
+Epoch 144 | Batch 100 | Avg Loss: 1.696838 | Grad Norm: 0.3800 | Scale: 131072 | Skipped: 12
+Epoch 144 | Batch 200 | Avg Loss: 1.694223 | Grad Norm: 0.9271 | Scale: 131072 | Skipped: 12
+Epoch [145/300], Loss: 1.688840, Time: 16089.58s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch144.png
+Epoch 144 Complete | Loss: 1.688840
+Epoch 145 | Batch 0 | Avg Loss: 1.659115 | Grad Norm: 0.7261 | Scale: 131072 | Skipped: 12
+Epoch 145 | Batch 100 | Avg Loss: 1.691290 | Grad Norm: 0.7140 | Scale: 131072 | Skipped: 12
+Epoch 145 | Batch 200 | Avg Loss: 1.684520 | Grad Norm: 0.4792 | Scale: 262144 | Skipped: 12
+Epoch [146/300], Loss: 1.683511, Time: 16200.02s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch145.png
+Epoch 145 Complete | Loss: 1.683511
+Epoch 146 | Batch 0 | Avg Loss: 1.611562 | Grad Norm: 0.8095 | Scale: 131072 | Skipped: 13
+Epoch 146 | Batch 100 | Avg Loss: 1.692767 | Grad Norm: 0.2982 | Scale: 131072 | Skipped: 13
+Epoch 146 | Batch 200 | Avg Loss: 1.688736 | Grad Norm: 0.9623 | Scale: 131072 | Skipped: 13
+Epoch [147/300], Loss: 1.683879, Time: 16310.81s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch146.png
+Epoch 146 Complete | Loss: 1.683879
+Epoch 147 | Batch 0 | Avg Loss: 1.525972 | Grad Norm: 0.9722 | Scale: 131072 | Skipped: 13
+Epoch 147 | Batch 100 | Avg Loss: 1.690971 | Grad Norm: 0.2663 | Scale: 131072 | Skipped: 13
+Epoch 147 | Batch 200 | Avg Loss: 1.684736 | Grad Norm: 1.5025 | Scale: 131072 | Skipped: 13
+Epoch [148/300], Loss: 1.678826, Time: 16421.38s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch147.png
+Epoch 147 Complete | Loss: 1.678826
+Epoch 148 | Batch 0 | Avg Loss: 1.656894 | Grad Norm: 0.1214 | Scale: 131072 | Skipped: 13
+Epoch 148 | Batch 100 | Avg Loss: 1.670933 | Grad Norm: 0.2476 | Scale: 131072 | Skipped: 13
+Epoch 148 | Batch 200 | Avg Loss: 1.672191 | Grad Norm: 1.1393 | Scale: 131072 | Skipped: 13
+Epoch [149/300], Loss: 1.671231, Time: 16531.90s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch148.png
+Epoch 148 Complete | Loss: 1.671231
+Epoch 149 | Batch 0 | Avg Loss: 1.720379 | Grad Norm: 0.5541 | Scale: 131072 | Skipped: 13
+Epoch 149 | Batch 100 | Avg Loss: 1.671286 | Grad Norm: 0.1844 | Scale: 131072 | Skipped: 13
+Epoch 149 | Batch 200 | Avg Loss: 1.668739 | Grad Norm: 0.2401 | Scale: 131072 | Skipped: 13
+Epoch [150/300], Loss: 1.675989, Time: 16642.37s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_150.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch149.png
+Epoch 149 Complete | Loss: 1.675989
+Epoch 150 | Batch 0 | Avg Loss: 1.806566 | Grad Norm: 1.4602 | Scale: 131072 | Skipped: 13
+Epoch 150 | Batch 100 | Avg Loss: 1.656173 | Grad Norm: 0.4381 | Scale: 131072 | Skipped: 13
+Epoch 150 | Batch 200 | Avg Loss: 1.666748 | Grad Norm: 0.2757 | Scale: 131072 | Skipped: 13
+Epoch [151/300], Loss: 1.672361, Time: 16753.03s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch150.png
+Epoch 150 Complete | Loss: 1.672361
+Epoch 151 | Batch 0 | Avg Loss: 1.672181 | Grad Norm: 1.3670 | Scale: 131072 | Skipped: 13
+Epoch 151 | Batch 100 | Avg Loss: 1.693756 | Grad Norm: 1.3355 | Scale: 131072 | Skipped: 13
+Epoch 151 | Batch 200 | Avg Loss: 1.691421 | Grad Norm: 1.1244 | Scale: 131072 | Skipped: 13
+Epoch [152/300], Loss: 1.684680, Time: 16863.92s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch151.png
+Epoch 151 Complete | Loss: 1.684680
+Epoch 152 | Batch 0 | Avg Loss: 1.595554 | Grad Norm: 1.3621 | Scale: 131072 | Skipped: 13
+Epoch 152 | Batch 100 | Avg Loss: 1.678156 | Grad Norm: 0.2130 | Scale: 131072 | Skipped: 13
+Epoch 152 | Batch 200 | Avg Loss: 1.667932 | Grad Norm: 0.6711 | Scale: 131072 | Skipped: 13
+Epoch [153/300], Loss: 1.668041, Time: 16974.89s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch152.png
+Epoch 152 Complete | Loss: 1.668041
+Epoch 153 | Batch 0 | Avg Loss: 1.642531 | Grad Norm: 0.2560 | Scale: 131072 | Skipped: 13
+Epoch 153 | Batch 100 | Avg Loss: 1.698016 | Grad Norm: 0.4396 | Scale: 131072 | Skipped: 14
+Epoch 153 | Batch 200 | Avg Loss: 1.679141 | Grad Norm: 1.1402 | Scale: 131072 | Skipped: 14
+Epoch [154/300], Loss: 1.683555, Time: 17085.91s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch153.png
+Epoch 153 Complete | Loss: 1.683555
+Epoch 154 | Batch 0 | Avg Loss: 1.654492 | Grad Norm: 0.4217 | Scale: 131072 | Skipped: 14
+Epoch 154 | Batch 100 | Avg Loss: 1.674389 | Grad Norm: 0.7245 | Scale: 131072 | Skipped: 14
+Epoch 154 | Batch 200 | Avg Loss: 1.668449 | Grad Norm: 0.3130 | Scale: 131072 | Skipped: 14
+Epoch [155/300], Loss: 1.673762, Time: 17196.99s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch154.png
+Epoch 154 Complete | Loss: 1.673762
+Epoch 155 | Batch 0 | Avg Loss: 1.541040 | Grad Norm: 0.7428 | Scale: 131072 | Skipped: 14
+Epoch 155 | Batch 100 | Avg Loss: 1.677859 | Grad Norm: 1.2682 | Scale: 131072 | Skipped: 14
+Epoch 155 | Batch 200 | Avg Loss: 1.677445 | Grad Norm: 0.1313 | Scale: 131072 | Skipped: 14
+Epoch [156/300], Loss: 1.678908, Time: 17307.97s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch155.png
+Epoch 155 Complete | Loss: 1.678908
+Epoch 156 | Batch 0 | Avg Loss: 1.706272 | Grad Norm: 0.1060 | Scale: 131072 | Skipped: 14
+Epoch 156 | Batch 100 | Avg Loss: 1.700049 | Grad Norm: 0.1936 | Scale: 131072 | Skipped: 14
+Epoch 156 | Batch 200 | Avg Loss: 1.687593 | Grad Norm: 0.2977 | Scale: 131072 | Skipped: 14
+Epoch [157/300], Loss: 1.687894, Time: 17418.89s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch156.png
+Epoch 156 Complete | Loss: 1.687894
+Epoch 157 | Batch 0 | Avg Loss: 1.527565 | Grad Norm: 0.1189 | Scale: 131072 | Skipped: 14
+Epoch 157 | Batch 100 | Avg Loss: 1.676354 | Grad Norm: 0.2607 | Scale: 131072 | Skipped: 14
+Epoch 157 | Batch 200 | Avg Loss: 1.679952 | Grad Norm: 0.7056 | Scale: 131072 | Skipped: 14
+Epoch [158/300], Loss: 1.676000, Time: 17529.84s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch157.png
+Epoch 157 Complete | Loss: 1.676000
+Epoch 158 | Batch 0 | Avg Loss: 1.779983 | Grad Norm: 1.0325 | Scale: 131072 | Skipped: 14
+Epoch 158 | Batch 100 | Avg Loss: 1.685344 | Grad Norm: 0.2171 | Scale: 131072 | Skipped: 14
+Epoch 158 | Batch 200 | Avg Loss: 1.683727 | Grad Norm: 0.6136 | Scale: 131072 | Skipped: 14
+Epoch [159/300], Loss: 1.681946, Time: 17640.76s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch158.png
+Epoch 158 Complete | Loss: 1.681946
+Epoch 159 | Batch 0 | Avg Loss: 1.695684 | Grad Norm: 0.7791 | Scale: 131072 | Skipped: 14
+Epoch 159 | Batch 100 | Avg Loss: 1.674224 | Grad Norm: 0.7029 | Scale: 131072 | Skipped: 14
+Epoch 159 | Batch 200 | Avg Loss: 1.673891 | Grad Norm: 0.1699 | Scale: 131072 | Skipped: 14
+Epoch [160/300], Loss: 1.681471, Time: 17751.73s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_160.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch159.png
+Epoch 159 Complete | Loss: 1.681471
+Epoch 160 | Batch 0 | Avg Loss: 1.730549 | Grad Norm: 1.3541 | Scale: 131072 | Skipped: 14
+Epoch 160 | Batch 100 | Avg Loss: 1.702239 | Grad Norm: 0.7878 | Scale: 262144 | Skipped: 14
+Epoch 160 | Batch 200 | Avg Loss: 1.692923 | Grad Norm: 0.1449 | Scale: 262144 | Skipped: 14
+Epoch [161/300], Loss: 1.689659, Time: 17862.82s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch160.png
+Epoch 160 Complete | Loss: 1.689659
+Epoch 161 | Batch 0 | Avg Loss: 1.791242 | Grad Norm: 0.2185 | Scale: 262144 | Skipped: 14
+Epoch 161 | Batch 100 | Avg Loss: 1.679559 | Grad Norm: 0.2751 | Scale: 131072 | Skipped: 15
+Epoch 161 | Batch 200 | Avg Loss: 1.674468 | Grad Norm: 0.1255 | Scale: 131072 | Skipped: 15
+Epoch [162/300], Loss: 1.673690, Time: 17973.89s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch161.png
+Epoch 161 Complete | Loss: 1.673690
+Epoch 162 | Batch 0 | Avg Loss: 1.693572 | Grad Norm: 1.9779 | Scale: 131072 | Skipped: 15
+Epoch 162 | Batch 100 | Avg Loss: 1.678093 | Grad Norm: 0.2043 | Scale: 131072 | Skipped: 15
+Epoch 162 | Batch 200 | Avg Loss: 1.674324 | Grad Norm: 1.7618 | Scale: 131072 | Skipped: 15
+Epoch [163/300], Loss: 1.673345, Time: 18084.87s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch162.png
+Epoch 162 Complete | Loss: 1.673345
+Epoch 163 | Batch 0 | Avg Loss: 1.601270 | Grad Norm: 0.5609 | Scale: 131072 | Skipped: 15
+Epoch 163 | Batch 100 | Avg Loss: 1.680537 | Grad Norm: 0.3283 | Scale: 131072 | Skipped: 15
+Epoch 163 | Batch 200 | Avg Loss: 1.676989 | Grad Norm: 0.6631 | Scale: 131072 | Skipped: 15
+Epoch [164/300], Loss: 1.681239, Time: 18195.85s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch163.png
+Epoch 163 Complete | Loss: 1.681239
+Epoch 164 | Batch 0 | Avg Loss: 1.717922 | Grad Norm: 0.6599 | Scale: 131072 | Skipped: 15
+Epoch 164 | Batch 100 | Avg Loss: 1.675025 | Grad Norm: 0.0832 | Scale: 131072 | Skipped: 15
+Epoch 164 | Batch 200 | Avg Loss: 1.672837 | Grad Norm: 0.8081 | Scale: 131072 | Skipped: 15
+Epoch [165/300], Loss: 1.676856, Time: 18306.90s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch164.png
+Epoch 164 Complete | Loss: 1.676856
+Epoch 165 | Batch 0 | Avg Loss: 1.537989 | Grad Norm: 0.5631 | Scale: 131072 | Skipped: 15
+Epoch 165 | Batch 100 | Avg Loss: 1.686501 | Grad Norm: 1.1424 | Scale: 131072 | Skipped: 15
+Epoch 165 | Batch 200 | Avg Loss: 1.682217 | Grad Norm: 0.4858 | Scale: 131072 | Skipped: 15
+Epoch [166/300], Loss: 1.684407, Time: 18417.93s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch165.png
+Epoch 165 Complete | Loss: 1.684407
+Epoch 166 | Batch 0 | Avg Loss: 1.646939 | Grad Norm: 0.1722 | Scale: 131072 | Skipped: 15
+Epoch 166 | Batch 100 | Avg Loss: 1.680672 | Grad Norm: 0.1285 | Scale: 131072 | Skipped: 15
+Epoch 166 | Batch 200 | Avg Loss: 1.674877 | Grad Norm: 1.0229 | Scale: 131072 | Skipped: 15
+Epoch [167/300], Loss: 1.679908, Time: 18529.03s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch166.png
+Epoch 166 Complete | Loss: 1.679908
+Epoch 167 | Batch 0 | Avg Loss: 1.681796 | Grad Norm: 0.4727 | Scale: 131072 | Skipped: 15
+Epoch 167 | Batch 100 | Avg Loss: 1.678088 | Grad Norm: 1.9683 | Scale: 131072 | Skipped: 15
+Epoch 167 | Batch 200 | Avg Loss: 1.674400 | Grad Norm: 0.1770 | Scale: 131072 | Skipped: 15
+Epoch [168/300], Loss: 1.673052, Time: 18640.33s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch167.png
+Epoch 167 Complete | Loss: 1.673052
+Epoch 168 | Batch 0 | Avg Loss: 1.714016 | Grad Norm: 1.2839 | Scale: 131072 | Skipped: 15
+Epoch 168 | Batch 100 | Avg Loss: 1.695095 | Grad Norm: 0.2181 | Scale: 262144 | Skipped: 15
+Epoch 168 | Batch 200 | Avg Loss: 1.691288 | Grad Norm: 0.2471 | Scale: 131072 | Skipped: 16
+Epoch [169/300], Loss: 1.688219, Time: 18751.38s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch168.png
+Epoch 168 Complete | Loss: 1.688219
+Epoch 169 | Batch 0 | Avg Loss: 1.752020 | Grad Norm: 2.0146 | Scale: 131072 | Skipped: 16
+Epoch 169 | Batch 100 | Avg Loss: 1.685463 | Grad Norm: 1.0332 | Scale: 131072 | Skipped: 16
+Epoch 169 | Batch 200 | Avg Loss: 1.688185 | Grad Norm: 0.2602 | Scale: 131072 | Skipped: 16
+Epoch [170/300], Loss: 1.681631, Time: 18862.45s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_170.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch169.png
+Epoch 169 Complete | Loss: 1.681631
+Epoch 170 | Batch 0 | Avg Loss: 1.636027 | Grad Norm: 0.2606 | Scale: 131072 | Skipped: 16
+Epoch 170 | Batch 100 | Avg Loss: 1.667890 | Grad Norm: 0.1407 | Scale: 131072 | Skipped: 16
+Epoch 170 | Batch 200 | Avg Loss: 1.675349 | Grad Norm: 0.1008 | Scale: 131072 | Skipped: 16
+Epoch [171/300], Loss: 1.675248, Time: 18973.51s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch170.png
+Epoch 170 Complete | Loss: 1.675248
+Epoch 171 | Batch 0 | Avg Loss: 1.628625 | Grad Norm: 1.4981 | Scale: 131072 | Skipped: 16
+Epoch 171 | Batch 100 | Avg Loss: 1.681114 | Grad Norm: 0.9581 | Scale: 131072 | Skipped: 16
+Epoch 171 | Batch 200 | Avg Loss: 1.673321 | Grad Norm: 0.4198 | Scale: 131072 | Skipped: 16
+Epoch [172/300], Loss: 1.682105, Time: 19084.44s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch171.png
+Epoch 171 Complete | Loss: 1.682105
+Epoch 172 | Batch 0 | Avg Loss: 1.705142 | Grad Norm: 0.2303 | Scale: 131072 | Skipped: 16
+Epoch 172 | Batch 100 | Avg Loss: 1.672407 | Grad Norm: 0.4026 | Scale: 131072 | Skipped: 16
+Epoch 172 | Batch 200 | Avg Loss: 1.671405 | Grad Norm: 1.1995 | Scale: 131072 | Skipped: 16
+Epoch [173/300], Loss: 1.670487, Time: 19195.42s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch172.png
+Epoch 172 Complete | Loss: 1.670487
+Epoch 173 | Batch 0 | Avg Loss: 1.614259 | Grad Norm: 0.3821 | Scale: 131072 | Skipped: 16
+Epoch 173 | Batch 100 | Avg Loss: 1.666777 | Grad Norm: 0.4234 | Scale: 131072 | Skipped: 16
+Epoch 173 | Batch 200 | Avg Loss: 1.676831 | Grad Norm: 1.5593 | Scale: 131072 | Skipped: 16
+Epoch [174/300], Loss: 1.680138, Time: 19306.37s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch173.png
+Epoch 173 Complete | Loss: 1.680138
+Epoch 174 | Batch 0 | Avg Loss: 1.581214 | Grad Norm: 0.3329 | Scale: 131072 | Skipped: 16
+Epoch 174 | Batch 100 | Avg Loss: 1.674594 | Grad Norm: 0.4183 | Scale: 131072 | Skipped: 16
+Epoch 174 | Batch 200 | Avg Loss: 1.678560 | Grad Norm: 0.8710 | Scale: 131072 | Skipped: 16
+Epoch [175/300], Loss: 1.678552, Time: 19417.44s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch174.png
+Epoch 174 Complete | Loss: 1.678552
+Epoch 175 | Batch 0 | Avg Loss: 1.709812 | Grad Norm: 0.7609 | Scale: 131072 | Skipped: 16
+Epoch 175 | Batch 100 | Avg Loss: 1.699920 | Grad Norm: 0.8656 | Scale: 131072 | Skipped: 16
+Epoch 175 | Batch 200 | Avg Loss: 1.696134 | Grad Norm: 0.7290 | Scale: 131072 | Skipped: 16
+Epoch [176/300], Loss: 1.689754, Time: 19528.48s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch175.png
+Epoch 175 Complete | Loss: 1.689754
+Epoch 176 | Batch 0 | Avg Loss: 1.703248 | Grad Norm: 0.5080 | Scale: 262144 | Skipped: 16
+Epoch 176 | Batch 100 | Avg Loss: 1.687015 | Grad Norm: 0.6217 | Scale: 262144 | Skipped: 16
+Epoch 176 | Batch 200 | Avg Loss: 1.685804 | Grad Norm: 0.7265 | Scale: 262144 | Skipped: 16
+Epoch [177/300], Loss: 1.682466, Time: 19639.51s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch176.png
+Epoch 176 Complete | Loss: 1.682466
+Epoch 177 | Batch 0 | Avg Loss: 1.539263 | Grad Norm: 0.4579 | Scale: 131072 | Skipped: 17
+Epoch 177 | Batch 100 | Avg Loss: 1.672421 | Grad Norm: 2.1455 | Scale: 131072 | Skipped: 17
+Epoch 177 | Batch 200 | Avg Loss: 1.679896 | Grad Norm: 0.9838 | Scale: 131072 | Skipped: 17
+Epoch [178/300], Loss: 1.673300, Time: 19750.51s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch177.png
+Epoch 177 Complete | Loss: 1.673300
+Epoch 178 | Batch 0 | Avg Loss: 1.552794 | Grad Norm: 0.9119 | Scale: 131072 | Skipped: 17
+Epoch 178 | Batch 100 | Avg Loss: 1.678216 | Grad Norm: 0.4505 | Scale: 131072 | Skipped: 17
+Epoch 178 | Batch 200 | Avg Loss: 1.668390 | Grad Norm: 1.0492 | Scale: 131072 | Skipped: 17
+Epoch [179/300], Loss: 1.667876, Time: 19861.36s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch178.png
+Epoch 178 Complete | Loss: 1.667876
+Epoch 179 | Batch 0 | Avg Loss: 1.839090 | Grad Norm: 2.2953 | Scale: 131072 | Skipped: 17
+Epoch 179 | Batch 100 | Avg Loss: 1.673520 | Grad Norm: 0.3959 | Scale: 131072 | Skipped: 17
+Epoch 179 | Batch 200 | Avg Loss: 1.666843 | Grad Norm: 0.3326 | Scale: 131072 | Skipped: 17
+Epoch [180/300], Loss: 1.665333, Time: 19972.48s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_180.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch179.png
+Epoch 179 Complete | Loss: 1.665333
+Epoch 180 | Batch 0 | Avg Loss: 1.770148 | Grad Norm: 2.1789 | Scale: 131072 | Skipped: 17
+Epoch 180 | Batch 100 | Avg Loss: 1.670393 | Grad Norm: 1.1121 | Scale: 131072 | Skipped: 17
+Epoch 180 | Batch 200 | Avg Loss: 1.670527 | Grad Norm: 0.7666 | Scale: 131072 | Skipped: 17
+Epoch [181/300], Loss: 1.671693, Time: 20083.50s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch180.png
+Epoch 180 Complete | Loss: 1.671693
+Epoch 181 | Batch 0 | Avg Loss: 1.621431 | Grad Norm: 0.9514 | Scale: 131072 | Skipped: 17
+Epoch 181 | Batch 100 | Avg Loss: 1.694802 | Grad Norm: 0.7585 | Scale: 131072 | Skipped: 17
+Epoch 181 | Batch 200 | Avg Loss: 1.685473 | Grad Norm: 0.3418 | Scale: 131072 | Skipped: 17
+Epoch [182/300], Loss: 1.678911, Time: 20194.35s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch181.png
+Epoch 181 Complete | Loss: 1.678911
+Epoch 182 | Batch 0 | Avg Loss: 1.614816 | Grad Norm: 0.3958 | Scale: 131072 | Skipped: 17
+Epoch 182 | Batch 100 | Avg Loss: 1.670203 | Grad Norm: 1.5254 | Scale: 131072 | Skipped: 17
+Epoch 182 | Batch 200 | Avg Loss: 1.685375 | Grad Norm: 0.9687 | Scale: 131072 | Skipped: 17
+Epoch [183/300], Loss: 1.675627, Time: 20305.50s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch182.png
+Epoch 182 Complete | Loss: 1.675627
+Epoch 183 | Batch 0 | Avg Loss: 1.584203 | Grad Norm: 0.2455 | Scale: 131072 | Skipped: 17
+Epoch 183 | Batch 100 | Avg Loss: 1.659458 | Grad Norm: 0.0958 | Scale: 131072 | Skipped: 17
+Epoch 183 | Batch 200 | Avg Loss: 1.665410 | Grad Norm: 0.1848 | Scale: 131072 | Skipped: 17
+Epoch [184/300], Loss: 1.675589, Time: 20416.46s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch183.png
+Epoch 183 Complete | Loss: 1.675589
+Epoch 184 | Batch 0 | Avg Loss: 1.676805 | Grad Norm: 0.8022 | Scale: 131072 | Skipped: 17
+Epoch 184 | Batch 100 | Avg Loss: 1.694905 | Grad Norm: 0.6229 | Scale: 262144 | Skipped: 17
+Epoch 184 | Batch 200 | Avg Loss: 1.691027 | Grad Norm: 0.4862 | Scale: 262144 | Skipped: 17
+Epoch [185/300], Loss: 1.683967, Time: 20527.34s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch184.png
+Epoch 184 Complete | Loss: 1.683967
+Epoch 185 | Batch 0 | Avg Loss: 1.736587 | Grad Norm: 0.2495 | Scale: 262144 | Skipped: 17
+Epoch 185 | Batch 100 | Avg Loss: 1.685201 | Grad Norm: 0.8759 | Scale: 262144 | Skipped: 17
+Epoch 185 | Batch 200 | Avg Loss: 1.686780 | Grad Norm: 0.4454 | Scale: 131072 | Skipped: 18
+Epoch [186/300], Loss: 1.683583, Time: 20638.46s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch185.png
+Epoch 185 Complete | Loss: 1.683583
+Epoch 186 | Batch 0 | Avg Loss: 1.631578 | Grad Norm: 0.6154 | Scale: 131072 | Skipped: 18
+Epoch 186 | Batch 100 | Avg Loss: 1.663869 | Grad Norm: 0.1861 | Scale: 131072 | Skipped: 18
+Epoch 186 | Batch 200 | Avg Loss: 1.668456 | Grad Norm: 0.9539 | Scale: 131072 | Skipped: 18
+Epoch [187/300], Loss: 1.669014, Time: 20749.41s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch186.png
+Epoch 186 Complete | Loss: 1.669014
+Epoch 187 | Batch 0 | Avg Loss: 1.700872 | Grad Norm: 1.0645 | Scale: 131072 | Skipped: 18
+Epoch 187 | Batch 100 | Avg Loss: 1.683284 | Grad Norm: 1.2317 | Scale: 131072 | Skipped: 18
+Epoch 187 | Batch 200 | Avg Loss: 1.693037 | Grad Norm: 1.1892 | Scale: 131072 | Skipped: 18
+Epoch [188/300], Loss: 1.681499, Time: 20860.34s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch187.png
+Epoch 187 Complete | Loss: 1.681499
+Epoch 188 | Batch 0 | Avg Loss: 1.708169 | Grad Norm: 0.2414 | Scale: 131072 | Skipped: 18
+Epoch 188 | Batch 100 | Avg Loss: 1.678715 | Grad Norm: 0.5628 | Scale: 131072 | Skipped: 18
+Epoch 188 | Batch 200 | Avg Loss: 1.675747 | Grad Norm: 0.1244 | Scale: 131072 | Skipped: 18
+Epoch [189/300], Loss: 1.676131, Time: 20971.30s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch188.png
+Epoch 188 Complete | Loss: 1.676131
+Epoch 189 | Batch 0 | Avg Loss: 1.676244 | Grad Norm: 1.2035 | Scale: 131072 | Skipped: 18
+Epoch 189 | Batch 100 | Avg Loss: 1.656715 | Grad Norm: 0.8099 | Scale: 131072 | Skipped: 18
+Epoch 189 | Batch 200 | Avg Loss: 1.668028 | Grad Norm: 0.1980 | Scale: 131072 | Skipped: 18
+Epoch [190/300], Loss: 1.674830, Time: 21082.21s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_190.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch189.png
+Epoch 189 Complete | Loss: 1.674830
+Epoch 190 | Batch 0 | Avg Loss: 1.690118 | Grad Norm: 0.6045 | Scale: 131072 | Skipped: 18
+Epoch 190 | Batch 100 | Avg Loss: 1.670554 | Grad Norm: 0.1564 | Scale: 131072 | Skipped: 18
+Epoch 190 | Batch 200 | Avg Loss: 1.674899 | Grad Norm: 0.4121 | Scale: 131072 | Skipped: 18
+Epoch [191/300], Loss: 1.672105, Time: 21193.32s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch190.png
+Epoch 190 Complete | Loss: 1.672105
+Epoch 191 | Batch 0 | Avg Loss: 1.630678 | Grad Norm: 0.2426 | Scale: 131072 | Skipped: 18
+Epoch 191 | Batch 100 | Avg Loss: 1.674454 | Grad Norm: 1.1414 | Scale: 131072 | Skipped: 18
+Epoch 191 | Batch 200 | Avg Loss: 1.675504 | Grad Norm: 0.1908 | Scale: 131072 | Skipped: 18
+Epoch [192/300], Loss: 1.685055, Time: 21304.32s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch191.png
+Epoch 191 Complete | Loss: 1.685055
+Epoch 192 | Batch 0 | Avg Loss: 1.769201 | Grad Norm: 1.0078 | Scale: 131072 | Skipped: 18
+Epoch 192 | Batch 100 | Avg Loss: 1.682139 | Grad Norm: 0.5737 | Scale: 131072 | Skipped: 18
+Epoch 192 | Batch 200 | Avg Loss: 1.673420 | Grad Norm: 1.1245 | Scale: 262144 | Skipped: 18
+Epoch [193/300], Loss: 1.674275, Time: 21415.56s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch192.png
+Epoch 192 Complete | Loss: 1.674275
+Epoch 193 | Batch 0 | Avg Loss: 1.564292 | Grad Norm: 0.1498 | Scale: 262144 | Skipped: 18
+Epoch 193 | Batch 100 | Avg Loss: 1.680353 | Grad Norm: 0.3456 | Scale: 131072 | Skipped: 19
+Epoch 193 | Batch 200 | Avg Loss: 1.675804 | Grad Norm: 1.5525 | Scale: 131072 | Skipped: 19
+Epoch [194/300], Loss: 1.667629, Time: 21526.51s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch193.png
+Epoch 193 Complete | Loss: 1.667629
+Epoch 194 | Batch 0 | Avg Loss: 1.502220 | Grad Norm: 0.2861 | Scale: 131072 | Skipped: 19
+Epoch 194 | Batch 100 | Avg Loss: 1.684974 | Grad Norm: 0.9460 | Scale: 131072 | Skipped: 19
+Epoch 194 | Batch 200 | Avg Loss: 1.677237 | Grad Norm: 0.3634 | Scale: 131072 | Skipped: 19
+Epoch [195/300], Loss: 1.683039, Time: 21637.51s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch194.png
+Epoch 194 Complete | Loss: 1.683039
+Epoch 195 | Batch 0 | Avg Loss: 1.722958 | Grad Norm: 1.3398 | Scale: 131072 | Skipped: 19
+Epoch 195 | Batch 100 | Avg Loss: 1.687503 | Grad Norm: 0.7047 | Scale: 131072 | Skipped: 19
+Epoch 195 | Batch 200 | Avg Loss: 1.678301 | Grad Norm: 0.1691 | Scale: 131072 | Skipped: 19
+Epoch [196/300], Loss: 1.682302, Time: 21748.54s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch195.png
+Epoch 195 Complete | Loss: 1.682302
+Epoch 196 | Batch 0 | Avg Loss: 1.743299 | Grad Norm: 0.8128 | Scale: 131072 | Skipped: 19
+Epoch 196 | Batch 100 | Avg Loss: 1.688944 | Grad Norm: 0.2240 | Scale: 131072 | Skipped: 19
+Epoch 196 | Batch 200 | Avg Loss: 1.679755 | Grad Norm: 1.3876 | Scale: 131072 | Skipped: 19
+Epoch [197/300], Loss: 1.677976, Time: 21859.53s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch196.png
+Epoch 196 Complete | Loss: 1.677976
+Epoch 197 | Batch 0 | Avg Loss: 1.682061 | Grad Norm: 0.6222 | Scale: 131072 | Skipped: 19
+Epoch 197 | Batch 100 | Avg Loss: 1.663518 | Grad Norm: 0.4358 | Scale: 131072 | Skipped: 19
+Epoch 197 | Batch 200 | Avg Loss: 1.670463 | Grad Norm: 0.7928 | Scale: 131072 | Skipped: 19
+Epoch [198/300], Loss: 1.670483, Time: 21970.62s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch197.png
+Epoch 197 Complete | Loss: 1.670483
+Epoch 198 | Batch 0 | Avg Loss: 1.582875 | Grad Norm: 0.2994 | Scale: 131072 | Skipped: 19
+Epoch 198 | Batch 100 | Avg Loss: 1.675730 | Grad Norm: 2.5296 | Scale: 131072 | Skipped: 19
+Epoch 198 | Batch 200 | Avg Loss: 1.680667 | Grad Norm: 0.5403 | Scale: 131072 | Skipped: 19
+Epoch [199/300], Loss: 1.682331, Time: 22081.59s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch198.png
+Epoch 198 Complete | Loss: 1.682331
+Epoch 199 | Batch 0 | Avg Loss: 1.759935 | Grad Norm: 0.4974 | Scale: 131072 | Skipped: 19
+Epoch 199 | Batch 100 | Avg Loss: 1.678549 | Grad Norm: 1.2355 | Scale: 131072 | Skipped: 19
+Epoch 199 | Batch 200 | Avg Loss: 1.685745 | Grad Norm: 0.4786 | Scale: 131072 | Skipped: 19
+Epoch [200/300], Loss: 1.680301, Time: 22192.47s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_200.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch199.png
+Epoch 199 Complete | Loss: 1.680301
+Epoch 200 | Batch 0 | Avg Loss: 1.634650 | Grad Norm: 0.2303 | Scale: 131072 | Skipped: 19
+Epoch 200 | Batch 100 | Avg Loss: 1.674611 | Grad Norm: 0.3704 | Scale: 131072 | Skipped: 19
+Epoch 200 | Batch 200 | Avg Loss: 1.681309 | Grad Norm: 0.7016 | Scale: 131072 | Skipped: 20
+Epoch [201/300], Loss: 1.680735, Time: 22303.50s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch200.png
+Epoch 200 Complete | Loss: 1.680735
+Epoch 201 | Batch 0 | Avg Loss: 1.795126 | Grad Norm: 1.5605 | Scale: 131072 | Skipped: 20
+Epoch 201 | Batch 100 | Avg Loss: 1.663285 | Grad Norm: 0.3330 | Scale: 131072 | Skipped: 20
+Epoch 201 | Batch 200 | Avg Loss: 1.660309 | Grad Norm: 0.4017 | Scale: 131072 | Skipped: 20
+Epoch [202/300], Loss: 1.660765, Time: 22414.41s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch201.png
+Epoch 201 Complete | Loss: 1.660765
+Epoch 202 | Batch 0 | Avg Loss: 1.658929 | Grad Norm: 0.7383 | Scale: 131072 | Skipped: 20
+Epoch 202 | Batch 100 | Avg Loss: 1.681992 | Grad Norm: 0.0958 | Scale: 131072 | Skipped: 20
+Epoch 202 | Batch 200 | Avg Loss: 1.681192 | Grad Norm: 0.3020 | Scale: 131072 | Skipped: 20
+Epoch [203/300], Loss: 1.677494, Time: 22525.50s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch202.png
+Epoch 202 Complete | Loss: 1.677494
+Epoch 203 | Batch 0 | Avg Loss: 1.666358 | Grad Norm: 0.1679 | Scale: 131072 | Skipped: 20
+Epoch 203 | Batch 100 | Avg Loss: 1.662249 | Grad Norm: 0.2146 | Scale: 131072 | Skipped: 20
+Epoch 203 | Batch 200 | Avg Loss: 1.667055 | Grad Norm: 1.0635 | Scale: 131072 | Skipped: 20
+Epoch [204/300], Loss: 1.668860, Time: 22636.49s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch203.png
+Epoch 203 Complete | Loss: 1.668860
+Epoch 204 | Batch 0 | Avg Loss: 1.795248 | Grad Norm: 0.7302 | Scale: 131072 | Skipped: 20
+Epoch 204 | Batch 100 | Avg Loss: 1.689356 | Grad Norm: 0.1418 | Scale: 131072 | Skipped: 20
+Epoch 204 | Batch 200 | Avg Loss: 1.681933 | Grad Norm: 0.6501 | Scale: 131072 | Skipped: 20
+Epoch [205/300], Loss: 1.681712, Time: 22747.72s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch204.png
+Epoch 204 Complete | Loss: 1.681712
+Epoch 205 | Batch 0 | Avg Loss: 1.726025 | Grad Norm: 0.3990 | Scale: 131072 | Skipped: 20
+Epoch 205 | Batch 100 | Avg Loss: 1.673871 | Grad Norm: 0.5488 | Scale: 131072 | Skipped: 20
+Epoch 205 | Batch 200 | Avg Loss: 1.687914 | Grad Norm: 0.4743 | Scale: 131072 | Skipped: 20
+Epoch [206/300], Loss: 1.680848, Time: 22858.68s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch205.png
+Epoch 205 Complete | Loss: 1.680848
+Epoch 206 | Batch 0 | Avg Loss: 1.773398 | Grad Norm: 0.8012 | Scale: 131072 | Skipped: 20
+Epoch 206 | Batch 100 | Avg Loss: 1.669946 | Grad Norm: 0.6550 | Scale: 131072 | Skipped: 20
+Epoch 206 | Batch 200 | Avg Loss: 1.672337 | Grad Norm: 0.5355 | Scale: 131072 | Skipped: 20
+Epoch [207/300], Loss: 1.673270, Time: 22969.67s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch206.png
+Epoch 206 Complete | Loss: 1.673270
+Epoch 207 | Batch 0 | Avg Loss: 1.720497 | Grad Norm: 0.4178 | Scale: 131072 | Skipped: 20
+Epoch 207 | Batch 100 | Avg Loss: 1.702373 | Grad Norm: 1.4789 | Scale: 131072 | Skipped: 20
+Epoch 207 | Batch 200 | Avg Loss: 1.687220 | Grad Norm: 0.1078 | Scale: 131072 | Skipped: 20
+Epoch [208/300], Loss: 1.686459, Time: 23080.56s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch207.png
+Epoch 207 Complete | Loss: 1.686459
+Epoch 208 | Batch 0 | Avg Loss: 1.754972 | Grad Norm: 0.9757 | Scale: 262144 | Skipped: 20
+Epoch 208 | Batch 100 | Avg Loss: 1.682492 | Grad Norm: 0.2180 | Scale: 131072 | Skipped: 21
+Epoch 208 | Batch 200 | Avg Loss: 1.685842 | Grad Norm: 0.4833 | Scale: 131072 | Skipped: 21
+Epoch [209/300], Loss: 1.683285, Time: 23191.48s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch208.png
+Epoch 208 Complete | Loss: 1.683285
+Epoch 209 | Batch 0 | Avg Loss: 1.609479 | Grad Norm: 1.3830 | Scale: 131072 | Skipped: 21
+Epoch 209 | Batch 100 | Avg Loss: 1.682978 | Grad Norm: 0.2245 | Scale: 131072 | Skipped: 21
+Epoch 209 | Batch 200 | Avg Loss: 1.672080 | Grad Norm: 0.7568 | Scale: 131072 | Skipped: 21
+Epoch [210/300], Loss: 1.672725, Time: 23302.39s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_210.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch209.png
+Epoch 209 Complete | Loss: 1.672725
+Epoch 210 | Batch 0 | Avg Loss: 1.801447 | Grad Norm: 1.1513 | Scale: 131072 | Skipped: 21
+Epoch 210 | Batch 100 | Avg Loss: 1.682417 | Grad Norm: 0.3726 | Scale: 131072 | Skipped: 21
+Epoch 210 | Batch 200 | Avg Loss: 1.680626 | Grad Norm: 1.3025 | Scale: 131072 | Skipped: 21
+Epoch [211/300], Loss: 1.682524, Time: 23413.45s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch210.png
+Epoch 210 Complete | Loss: 1.682524
+Epoch 211 | Batch 0 | Avg Loss: 1.545087 | Grad Norm: 0.2780 | Scale: 131072 | Skipped: 21
+Epoch 211 | Batch 100 | Avg Loss: 1.667540 | Grad Norm: 0.4876 | Scale: 131072 | Skipped: 21
+Epoch 211 | Batch 200 | Avg Loss: 1.669607 | Grad Norm: 0.5297 | Scale: 131072 | Skipped: 21
+Epoch [212/300], Loss: 1.675182, Time: 23524.55s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch211.png
+Epoch 211 Complete | Loss: 1.675182
+Epoch 212 | Batch 0 | Avg Loss: 1.717299 | Grad Norm: 0.3933 | Scale: 131072 | Skipped: 21
+Epoch 212 | Batch 100 | Avg Loss: 1.689929 | Grad Norm: 0.1862 | Scale: 131072 | Skipped: 21
+Epoch 212 | Batch 200 | Avg Loss: 1.679390 | Grad Norm: 0.1289 | Scale: 131072 | Skipped: 21
+Epoch [213/300], Loss: 1.681466, Time: 23635.44s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch212.png
+Epoch 212 Complete | Loss: 1.681466
+Epoch 213 | Batch 0 | Avg Loss: 1.771842 | Grad Norm: 0.6641 | Scale: 131072 | Skipped: 21
+Epoch 213 | Batch 100 | Avg Loss: 1.671285 | Grad Norm: 0.3449 | Scale: 131072 | Skipped: 21
+Epoch 213 | Batch 200 | Avg Loss: 1.676471 | Grad Norm: 0.1680 | Scale: 131072 | Skipped: 21
+Epoch [214/300], Loss: 1.680048, Time: 23746.41s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch213.png
+Epoch 213 Complete | Loss: 1.680048
+Epoch 214 | Batch 0 | Avg Loss: 1.662671 | Grad Norm: 0.6534 | Scale: 131072 | Skipped: 21
+Epoch 214 | Batch 100 | Avg Loss: 1.666852 | Grad Norm: 0.1505 | Scale: 131072 | Skipped: 21
+Epoch 214 | Batch 200 | Avg Loss: 1.666217 | Grad Norm: 0.3778 | Scale: 131072 | Skipped: 21
+Epoch [215/300], Loss: 1.668224, Time: 23857.37s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch214.png
+Epoch 214 Complete | Loss: 1.668224
+Epoch 215 | Batch 0 | Avg Loss: 1.756458 | Grad Norm: 0.8970 | Scale: 131072 | Skipped: 21
+Epoch 215 | Batch 100 | Avg Loss: 1.666102 | Grad Norm: 0.1000 | Scale: 131072 | Skipped: 21
+Epoch 215 | Batch 200 | Avg Loss: 1.669494 | Grad Norm: 0.4081 | Scale: 262144 | Skipped: 21
+Epoch [216/300], Loss: 1.670439, Time: 23968.41s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch215.png
+Epoch 215 Complete | Loss: 1.670439
+Epoch 216 | Batch 0 | Avg Loss: 1.677144 | Grad Norm: 0.3504 | Scale: 262144 | Skipped: 21
+Epoch 216 | Batch 100 | Avg Loss: 1.680126 | Grad Norm: 0.8803 | Scale: 262144 | Skipped: 21
+Epoch 216 | Batch 200 | Avg Loss: 1.675058 | Grad Norm: 0.1425 | Scale: 131072 | Skipped: 22
+Epoch [217/300], Loss: 1.674312, Time: 24079.38s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch216.png
+Epoch 216 Complete | Loss: 1.674312
+Epoch 217 | Batch 0 | Avg Loss: 1.585704 | Grad Norm: 0.1448 | Scale: 131072 | Skipped: 22
+Epoch 217 | Batch 100 | Avg Loss: 1.680465 | Grad Norm: 1.5488 | Scale: 131072 | Skipped: 22
+Epoch 217 | Batch 200 | Avg Loss: 1.681564 | Grad Norm: 1.1917 | Scale: 131072 | Skipped: 22
+Epoch [218/300], Loss: 1.677049, Time: 24190.34s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch217.png
+Epoch 217 Complete | Loss: 1.677049
+Epoch 218 | Batch 0 | Avg Loss: 1.604802 | Grad Norm: 0.4341 | Scale: 131072 | Skipped: 22
+Epoch 218 | Batch 100 | Avg Loss: 1.660249 | Grad Norm: 1.1996 | Scale: 131072 | Skipped: 22
+Epoch 218 | Batch 200 | Avg Loss: 1.669219 | Grad Norm: 1.3599 | Scale: 131072 | Skipped: 22
+Epoch [219/300], Loss: 1.672925, Time: 24301.99s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch218.png
+Epoch 218 Complete | Loss: 1.672925
+Epoch 219 | Batch 0 | Avg Loss: 1.728922 | Grad Norm: 1.5238 | Scale: 131072 | Skipped: 22
+Epoch 219 | Batch 100 | Avg Loss: 1.673422 | Grad Norm: 1.1820 | Scale: 131072 | Skipped: 22
+Epoch 219 | Batch 200 | Avg Loss: 1.679080 | Grad Norm: 0.5604 | Scale: 131072 | Skipped: 22
+Epoch [220/300], Loss: 1.682837, Time: 24413.60s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_220.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch219.png
+Epoch 219 Complete | Loss: 1.682837
+Epoch 220 | Batch 0 | Avg Loss: 1.534059 | Grad Norm: 0.1237 | Scale: 131072 | Skipped: 22
+Epoch 220 | Batch 100 | Avg Loss: 1.675096 | Grad Norm: 0.2019 | Scale: 131072 | Skipped: 22
+Epoch 220 | Batch 200 | Avg Loss: 1.671605 | Grad Norm: 0.4609 | Scale: 131072 | Skipped: 22
+Epoch [221/300], Loss: 1.670762, Time: 24524.64s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch220.png
+Epoch 220 Complete | Loss: 1.670762
+Epoch 221 | Batch 0 | Avg Loss: 1.574710 | Grad Norm: 0.3273 | Scale: 131072 | Skipped: 22
+Epoch 221 | Batch 100 | Avg Loss: 1.689075 | Grad Norm: 0.1785 | Scale: 131072 | Skipped: 22
+Epoch 221 | Batch 200 | Avg Loss: 1.679492 | Grad Norm: 0.1921 | Scale: 131072 | Skipped: 22
+Epoch [222/300], Loss: 1.677386, Time: 24635.68s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch221.png
+Epoch 221 Complete | Loss: 1.677386
+Epoch 222 | Batch 0 | Avg Loss: 1.601490 | Grad Norm: 0.1398 | Scale: 131072 | Skipped: 22
+Epoch 222 | Batch 100 | Avg Loss: 1.666857 | Grad Norm: 0.4963 | Scale: 131072 | Skipped: 22
+Epoch 222 | Batch 200 | Avg Loss: 1.673466 | Grad Norm: 0.1390 | Scale: 131072 | Skipped: 22
+Epoch [223/300], Loss: 1.670972, Time: 24746.56s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch222.png
+Epoch 222 Complete | Loss: 1.670972
+Epoch 223 | Batch 0 | Avg Loss: 1.585111 | Grad Norm: 0.4051 | Scale: 131072 | Skipped: 22
+Epoch 223 | Batch 100 | Avg Loss: 1.667579 | Grad Norm: 0.7339 | Scale: 131072 | Skipped: 22
+Epoch 223 | Batch 200 | Avg Loss: 1.666248 | Grad Norm: 0.2680 | Scale: 131072 | Skipped: 22
+Epoch [224/300], Loss: 1.670385, Time: 24857.48s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch223.png
+Epoch 223 Complete | Loss: 1.670385
+Epoch 224 | Batch 0 | Avg Loss: 1.543414 | Grad Norm: 0.4517 | Scale: 262144 | Skipped: 22
+Epoch 224 | Batch 100 | Avg Loss: 1.667085 | Grad Norm: 0.8375 | Scale: 262144 | Skipped: 22
+Epoch 224 | Batch 200 | Avg Loss: 1.676634 | Grad Norm: 0.4860 | Scale: 131072 | Skipped: 23
+Epoch [225/300], Loss: 1.677675, Time: 24968.37s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch224.png
+Epoch 224 Complete | Loss: 1.677675
+Epoch 225 | Batch 0 | Avg Loss: 1.547122 | Grad Norm: 0.1440 | Scale: 131072 | Skipped: 23
+Epoch 225 | Batch 100 | Avg Loss: 1.665809 | Grad Norm: 0.1532 | Scale: 131072 | Skipped: 23
+Epoch 225 | Batch 200 | Avg Loss: 1.670001 | Grad Norm: 0.2892 | Scale: 131072 | Skipped: 23
+Epoch [226/300], Loss: 1.667792, Time: 25079.56s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch225.png
+Epoch 225 Complete | Loss: 1.667792
+Epoch 226 | Batch 0 | Avg Loss: 1.524956 | Grad Norm: 0.8531 | Scale: 131072 | Skipped: 23
+Epoch 226 | Batch 100 | Avg Loss: 1.673419 | Grad Norm: 0.2301 | Scale: 131072 | Skipped: 23
+Epoch 226 | Batch 200 | Avg Loss: 1.683955 | Grad Norm: 0.3103 | Scale: 131072 | Skipped: 23
+Epoch [227/300], Loss: 1.683526, Time: 25190.55s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch226.png
+Epoch 226 Complete | Loss: 1.683526
+Epoch 227 | Batch 0 | Avg Loss: 1.665751 | Grad Norm: 0.6030 | Scale: 131072 | Skipped: 23
+Epoch 227 | Batch 100 | Avg Loss: 1.669681 | Grad Norm: 1.2128 | Scale: 131072 | Skipped: 23
+Epoch 227 | Batch 200 | Avg Loss: 1.664118 | Grad Norm: 0.2119 | Scale: 131072 | Skipped: 23
+Epoch [228/300], Loss: 1.670133, Time: 25301.46s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch227.png
+Epoch 227 Complete | Loss: 1.670133
+Epoch 228 | Batch 0 | Avg Loss: 1.723887 | Grad Norm: 0.8689 | Scale: 131072 | Skipped: 23
+Epoch 228 | Batch 100 | Avg Loss: 1.695076 | Grad Norm: 0.3150 | Scale: 131072 | Skipped: 23
+Epoch 228 | Batch 200 | Avg Loss: 1.687886 | Grad Norm: 0.2016 | Scale: 131072 | Skipped: 23
+Epoch [229/300], Loss: 1.681319, Time: 25412.35s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch228.png
+Epoch 228 Complete | Loss: 1.681319
+Epoch 229 | Batch 0 | Avg Loss: 1.612158 | Grad Norm: 0.3090 | Scale: 131072 | Skipped: 23
+Epoch 229 | Batch 100 | Avg Loss: 1.673647 | Grad Norm: 0.6793 | Scale: 131072 | Skipped: 23
+Epoch 229 | Batch 200 | Avg Loss: 1.671879 | Grad Norm: 0.2193 | Scale: 131072 | Skipped: 23
+Epoch [230/300], Loss: 1.668659, Time: 25523.34s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_230.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch229.png
+Epoch 229 Complete | Loss: 1.668659
+Epoch 230 | Batch 0 | Avg Loss: 1.594497 | Grad Norm: 1.0428 | Scale: 131072 | Skipped: 23
+Epoch 230 | Batch 100 | Avg Loss: 1.675883 | Grad Norm: 0.3528 | Scale: 131072 | Skipped: 23
+Epoch 230 | Batch 200 | Avg Loss: 1.665951 | Grad Norm: 0.9032 | Scale: 131072 | Skipped: 23
+Epoch [231/300], Loss: 1.671486, Time: 25634.47s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch230.png
+Epoch 230 Complete | Loss: 1.671486
+Epoch 231 | Batch 0 | Avg Loss: 1.591402 | Grad Norm: 0.9721 | Scale: 131072 | Skipped: 23
+Epoch 231 | Batch 100 | Avg Loss: 1.676969 | Grad Norm: 0.1213 | Scale: 131072 | Skipped: 23
+Epoch 231 | Batch 200 | Avg Loss: 1.683452 | Grad Norm: 0.2158 | Scale: 262144 | Skipped: 23
+Epoch [232/300], Loss: 1.682435, Time: 25745.32s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch231.png
+Epoch 231 Complete | Loss: 1.682435
+Epoch 232 | Batch 0 | Avg Loss: 1.782317 | Grad Norm: 0.1976 | Scale: 131072 | Skipped: 24
+Epoch 232 | Batch 100 | Avg Loss: 1.662722 | Grad Norm: 0.4385 | Scale: 131072 | Skipped: 24
+Epoch 232 | Batch 200 | Avg Loss: 1.677094 | Grad Norm: 0.3727 | Scale: 131072 | Skipped: 24
+Epoch [233/300], Loss: 1.674407, Time: 25856.29s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch232.png
+Epoch 232 Complete | Loss: 1.674407
+Epoch 233 | Batch 0 | Avg Loss: 1.948655 | Grad Norm: 1.0533 | Scale: 131072 | Skipped: 24
+Epoch 233 | Batch 100 | Avg Loss: 1.679524 | Grad Norm: 1.9278 | Scale: 131072 | Skipped: 24
+Epoch 233 | Batch 200 | Avg Loss: 1.682520 | Grad Norm: 1.1025 | Scale: 131072 | Skipped: 24
+Epoch [234/300], Loss: 1.677996, Time: 25967.21s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch233.png
+Epoch 233 Complete | Loss: 1.677996
+Epoch 234 | Batch 0 | Avg Loss: 1.690120 | Grad Norm: 0.1442 | Scale: 131072 | Skipped: 24
+Epoch 234 | Batch 100 | Avg Loss: 1.683345 | Grad Norm: 0.2963 | Scale: 131072 | Skipped: 24
+Epoch 234 | Batch 200 | Avg Loss: 1.675215 | Grad Norm: 0.2879 | Scale: 131072 | Skipped: 24
+Epoch [235/300], Loss: 1.675610, Time: 26078.16s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch234.png
+Epoch 234 Complete | Loss: 1.675610
+Epoch 235 | Batch 0 | Avg Loss: 1.599844 | Grad Norm: 0.7844 | Scale: 131072 | Skipped: 24
+Epoch 235 | Batch 100 | Avg Loss: 1.681792 | Grad Norm: 0.5282 | Scale: 131072 | Skipped: 24
+Epoch 235 | Batch 200 | Avg Loss: 1.675248 | Grad Norm: 0.7118 | Scale: 131072 | Skipped: 24
+Epoch [236/300], Loss: 1.675817, Time: 26189.09s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch235.png
+Epoch 235 Complete | Loss: 1.675817
+Epoch 236 | Batch 0 | Avg Loss: 1.603266 | Grad Norm: 0.2934 | Scale: 131072 | Skipped: 24
+Epoch 236 | Batch 100 | Avg Loss: 1.679781 | Grad Norm: 3.2567 | Scale: 131072 | Skipped: 24
+Epoch 236 | Batch 200 | Avg Loss: 1.676169 | Grad Norm: 0.2156 | Scale: 131072 | Skipped: 24
+Epoch [237/300], Loss: 1.667055, Time: 26300.09s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch236.png
+Epoch 236 Complete | Loss: 1.667055
+Epoch 237 | Batch 0 | Avg Loss: 1.824741 | Grad Norm: 0.6277 | Scale: 131072 | Skipped: 24
+Epoch 237 | Batch 100 | Avg Loss: 1.687612 | Grad Norm: 0.1898 | Scale: 131072 | Skipped: 24
+Epoch 237 | Batch 200 | Avg Loss: 1.670915 | Grad Norm: 0.7467 | Scale: 131072 | Skipped: 24
+Epoch [238/300], Loss: 1.671530, Time: 26411.12s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch237.png
+Epoch 237 Complete | Loss: 1.671530
+Epoch 238 | Batch 0 | Avg Loss: 1.544294 | Grad Norm: 0.2627 | Scale: 131072 | Skipped: 24
+Epoch 238 | Batch 100 | Avg Loss: 1.676959 | Grad Norm: 0.3876 | Scale: 131072 | Skipped: 24
+Epoch 238 | Batch 200 | Avg Loss: 1.666490 | Grad Norm: 0.3572 | Scale: 131072 | Skipped: 24
+Epoch [239/300], Loss: 1.667389, Time: 26522.89s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch238.png
+Epoch 238 Complete | Loss: 1.667389
+Epoch 239 | Batch 0 | Avg Loss: 1.652724 | Grad Norm: 0.2897 | Scale: 131072 | Skipped: 24
+Epoch 239 | Batch 100 | Avg Loss: 1.679029 | Grad Norm: 0.1673 | Scale: 262144 | Skipped: 24
+Epoch 239 | Batch 200 | Avg Loss: 1.681326 | Grad Norm: 0.1704 | Scale: 262144 | Skipped: 24
+Epoch [240/300], Loss: 1.680115, Time: 26634.26s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_240.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch239.png
+Epoch 239 Complete | Loss: 1.680115
+Epoch 240 | Batch 0 | Avg Loss: 1.576001 | Grad Norm: 2.3424 | Scale: 131072 | Skipped: 25
+Epoch 240 | Batch 100 | Avg Loss: 1.680895 | Grad Norm: 0.8087 | Scale: 131072 | Skipped: 25
+Epoch 240 | Batch 200 | Avg Loss: 1.680783 | Grad Norm: 0.6822 | Scale: 131072 | Skipped: 25
+Epoch [241/300], Loss: 1.679994, Time: 26745.83s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch240.png
+Epoch 240 Complete | Loss: 1.679994
+Epoch 241 | Batch 0 | Avg Loss: 1.722010 | Grad Norm: 0.3598 | Scale: 131072 | Skipped: 25
+Epoch 241 | Batch 100 | Avg Loss: 1.676888 | Grad Norm: 1.0399 | Scale: 131072 | Skipped: 25
+Epoch 241 | Batch 200 | Avg Loss: 1.674719 | Grad Norm: 0.3473 | Scale: 131072 | Skipped: 25
+Epoch [242/300], Loss: 1.670338, Time: 26857.04s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch241.png
+Epoch 241 Complete | Loss: 1.670338
+Epoch 242 | Batch 0 | Avg Loss: 1.792933 | Grad Norm: 1.2611 | Scale: 131072 | Skipped: 25
+Epoch 242 | Batch 100 | Avg Loss: 1.678348 | Grad Norm: 1.2374 | Scale: 131072 | Skipped: 25
+Epoch 242 | Batch 200 | Avg Loss: 1.674841 | Grad Norm: 0.5807 | Scale: 131072 | Skipped: 25
+Epoch [243/300], Loss: 1.669903, Time: 26968.03s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch242.png
+Epoch 242 Complete | Loss: 1.669903
+Epoch 243 | Batch 0 | Avg Loss: 1.737973 | Grad Norm: 0.1792 | Scale: 131072 | Skipped: 25
+Epoch 243 | Batch 100 | Avg Loss: 1.668411 | Grad Norm: 0.2910 | Scale: 131072 | Skipped: 25
+Epoch 243 | Batch 200 | Avg Loss: 1.672807 | Grad Norm: 1.2891 | Scale: 131072 | Skipped: 25
+Epoch [244/300], Loss: 1.671624, Time: 27078.77s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch243.png
+Epoch 243 Complete | Loss: 1.671624
+Epoch 244 | Batch 0 | Avg Loss: 1.661089 | Grad Norm: 0.1983 | Scale: 131072 | Skipped: 25
+Epoch 244 | Batch 100 | Avg Loss: 1.689106 | Grad Norm: 0.7159 | Scale: 131072 | Skipped: 25
+Epoch 244 | Batch 200 | Avg Loss: 1.681758 | Grad Norm: 0.7147 | Scale: 131072 | Skipped: 25
+Epoch [245/300], Loss: 1.681449, Time: 27189.65s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch244.png
+Epoch 244 Complete | Loss: 1.681449
+Epoch 245 | Batch 0 | Avg Loss: 1.670514 | Grad Norm: 0.7945 | Scale: 131072 | Skipped: 25
+Epoch 245 | Batch 100 | Avg Loss: 1.667152 | Grad Norm: 0.8834 | Scale: 131072 | Skipped: 25
+Epoch 245 | Batch 200 | Avg Loss: 1.672895 | Grad Norm: 2.3421 | Scale: 131072 | Skipped: 25
+Epoch [246/300], Loss: 1.671602, Time: 27300.52s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch245.png
+Epoch 245 Complete | Loss: 1.671602
+Epoch 246 | Batch 0 | Avg Loss: 1.532314 | Grad Norm: 0.3488 | Scale: 131072 | Skipped: 25
+Epoch 246 | Batch 100 | Avg Loss: 1.672301 | Grad Norm: 0.6790 | Scale: 131072 | Skipped: 25
+Epoch 246 | Batch 200 | Avg Loss: 1.678645 | Grad Norm: 1.0099 | Scale: 131072 | Skipped: 25
+Epoch [247/300], Loss: 1.674872, Time: 27411.73s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch246.png
+Epoch 246 Complete | Loss: 1.674872
+Epoch 247 | Batch 0 | Avg Loss: 1.489369 | Grad Norm: 0.4677 | Scale: 131072 | Skipped: 25
+Epoch 247 | Batch 100 | Avg Loss: 1.693884 | Grad Norm: 0.3053 | Scale: 131072 | Skipped: 26
+Epoch 247 | Batch 200 | Avg Loss: 1.691005 | Grad Norm: 0.7519 | Scale: 131072 | Skipped: 26
+Epoch [248/300], Loss: 1.688885, Time: 27522.79s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch247.png
+Epoch 247 Complete | Loss: 1.688885
+Epoch 248 | Batch 0 | Avg Loss: 1.834395 | Grad Norm: 0.3892 | Scale: 131072 | Skipped: 26
+Epoch 248 | Batch 100 | Avg Loss: 1.676580 | Grad Norm: 0.2337 | Scale: 131072 | Skipped: 26
+Epoch 248 | Batch 200 | Avg Loss: 1.670639 | Grad Norm: 1.3074 | Scale: 131072 | Skipped: 26
+Epoch [249/300], Loss: 1.674193, Time: 27633.77s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch248.png
+Epoch 248 Complete | Loss: 1.674193
+Epoch 249 | Batch 0 | Avg Loss: 1.642834 | Grad Norm: 0.2489 | Scale: 131072 | Skipped: 26
+Epoch 249 | Batch 100 | Avg Loss: 1.676229 | Grad Norm: 0.9628 | Scale: 131072 | Skipped: 26
+Epoch 249 | Batch 200 | Avg Loss: 1.677059 | Grad Norm: 0.1878 | Scale: 131072 | Skipped: 26
+Epoch [250/300], Loss: 1.670268, Time: 27744.88s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_250.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch249.png
+Epoch 249 Complete | Loss: 1.670268
+Epoch 250 | Batch 0 | Avg Loss: 1.453562 | Grad Norm: 1.0700 | Scale: 131072 | Skipped: 26
+Epoch 250 | Batch 100 | Avg Loss: 1.677834 | Grad Norm: 0.5562 | Scale: 131072 | Skipped: 26
+Epoch 250 | Batch 200 | Avg Loss: 1.672482 | Grad Norm: 0.3231 | Scale: 131072 | Skipped: 26
+Epoch [251/300], Loss: 1.679014, Time: 27855.91s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch250.png
+Epoch 250 Complete | Loss: 1.679014
+Epoch 251 | Batch 0 | Avg Loss: 1.836624 | Grad Norm: 1.3826 | Scale: 131072 | Skipped: 26
+Epoch 251 | Batch 100 | Avg Loss: 1.666193 | Grad Norm: 0.1726 | Scale: 131072 | Skipped: 26
+Epoch 251 | Batch 200 | Avg Loss: 1.671037 | Grad Norm: 1.0734 | Scale: 131072 | Skipped: 26
+Epoch [252/300], Loss: 1.669498, Time: 27967.50s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch251.png
+Epoch 251 Complete | Loss: 1.669498
+Epoch 252 | Batch 0 | Avg Loss: 1.590416 | Grad Norm: 0.3225 | Scale: 131072 | Skipped: 26
+Epoch 252 | Batch 100 | Avg Loss: 1.671963 | Grad Norm: 0.0913 | Scale: 131072 | Skipped: 26
+Epoch 252 | Batch 200 | Avg Loss: 1.667883 | Grad Norm: 0.5452 | Scale: 131072 | Skipped: 26
+Epoch [253/300], Loss: 1.672160, Time: 28078.66s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch252.png
+Epoch 252 Complete | Loss: 1.672160
+Epoch 253 | Batch 0 | Avg Loss: 1.563291 | Grad Norm: 0.1918 | Scale: 131072 | Skipped: 26
+Epoch 253 | Batch 100 | Avg Loss: 1.667391 | Grad Norm: 1.2179 | Scale: 131072 | Skipped: 26
+Epoch 253 | Batch 200 | Avg Loss: 1.669304 | Grad Norm: 0.4149 | Scale: 131072 | Skipped: 26
+Epoch [254/300], Loss: 1.674084, Time: 28189.58s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch253.png
+Epoch 253 Complete | Loss: 1.674084
+Epoch 254 | Batch 0 | Avg Loss: 1.668430 | Grad Norm: 1.5876 | Scale: 131072 | Skipped: 26
+Epoch 254 | Batch 100 | Avg Loss: 1.664389 | Grad Norm: 0.3158 | Scale: 131072 | Skipped: 26
+Epoch 254 | Batch 200 | Avg Loss: 1.669199 | Grad Norm: 0.6977 | Scale: 131072 | Skipped: 27
+Epoch [255/300], Loss: 1.671974, Time: 28301.85s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch254.png
+Epoch 254 Complete | Loss: 1.671974
+Epoch 255 | Batch 0 | Avg Loss: 1.577633 | Grad Norm: 0.4185 | Scale: 131072 | Skipped: 27
+Epoch 255 | Batch 100 | Avg Loss: 1.655517 | Grad Norm: 0.1840 | Scale: 131072 | Skipped: 27
+Epoch 255 | Batch 200 | Avg Loss: 1.666316 | Grad Norm: 0.1499 | Scale: 131072 | Skipped: 27
+Epoch [256/300], Loss: 1.668715, Time: 28412.94s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch255.png
+Epoch 255 Complete | Loss: 1.668715
+Epoch 256 | Batch 0 | Avg Loss: 1.801885 | Grad Norm: 0.5810 | Scale: 131072 | Skipped: 27
+Epoch 256 | Batch 100 | Avg Loss: 1.662576 | Grad Norm: 0.6907 | Scale: 131072 | Skipped: 27
+Epoch 256 | Batch 200 | Avg Loss: 1.677359 | Grad Norm: 0.2346 | Scale: 131072 | Skipped: 27
+Epoch [257/300], Loss: 1.680098, Time: 28523.84s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch256.png
+Epoch 256 Complete | Loss: 1.680098
+Epoch 257 | Batch 0 | Avg Loss: 1.749288 | Grad Norm: 0.2489 | Scale: 131072 | Skipped: 27
+Epoch 257 | Batch 100 | Avg Loss: 1.665382 | Grad Norm: 0.1248 | Scale: 131072 | Skipped: 27
+Epoch 257 | Batch 200 | Avg Loss: 1.671883 | Grad Norm: 2.1386 | Scale: 131072 | Skipped: 27
+Epoch [258/300], Loss: 1.671584, Time: 28634.66s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch257.png
+Epoch 257 Complete | Loss: 1.671584
+Epoch 258 | Batch 0 | Avg Loss: 1.704207 | Grad Norm: 0.3093 | Scale: 131072 | Skipped: 27
+Epoch 258 | Batch 100 | Avg Loss: 1.667789 | Grad Norm: 0.3453 | Scale: 131072 | Skipped: 27
+Epoch 258 | Batch 200 | Avg Loss: 1.663701 | Grad Norm: 0.2117 | Scale: 131072 | Skipped: 27
+Epoch [259/300], Loss: 1.659827, Time: 28745.53s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch258.png
+Epoch 258 Complete | Loss: 1.659827
+Epoch 259 | Batch 0 | Avg Loss: 1.864539 | Grad Norm: 1.0381 | Scale: 131072 | Skipped: 27
+Epoch 259 | Batch 100 | Avg Loss: 1.670647 | Grad Norm: 0.2407 | Scale: 131072 | Skipped: 27
+Epoch 259 | Batch 200 | Avg Loss: 1.678543 | Grad Norm: 0.4909 | Scale: 131072 | Skipped: 27
+Epoch [260/300], Loss: 1.675701, Time: 28856.40s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_260.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch259.png
+Epoch 259 Complete | Loss: 1.675701
+Epoch 260 | Batch 0 | Avg Loss: 1.644114 | Grad Norm: 0.1861 | Scale: 131072 | Skipped: 27
+Epoch 260 | Batch 100 | Avg Loss: 1.674352 | Grad Norm: 0.1251 | Scale: 131072 | Skipped: 27
+Epoch 260 | Batch 200 | Avg Loss: 1.677661 | Grad Norm: 0.4540 | Scale: 131072 | Skipped: 27
+Epoch [261/300], Loss: 1.672815, Time: 28967.64s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch260.png
+Epoch 260 Complete | Loss: 1.672815
+Epoch 261 | Batch 0 | Avg Loss: 1.594874 | Grad Norm: 0.2168 | Scale: 131072 | Skipped: 27
+Epoch 261 | Batch 100 | Avg Loss: 1.672989 | Grad Norm: 0.1155 | Scale: 131072 | Skipped: 27
+Epoch 261 | Batch 200 | Avg Loss: 1.667653 | Grad Norm: 0.1626 | Scale: 131072 | Skipped: 27
+Epoch [262/300], Loss: 1.671084, Time: 29078.57s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch261.png
+Epoch 261 Complete | Loss: 1.671084
+Epoch 262 | Batch 0 | Avg Loss: 1.629473 | Grad Norm: 0.1695 | Scale: 262144 | Skipped: 27
+Epoch 262 | Batch 100 | Avg Loss: 1.687775 | Grad Norm: 0.7444 | Scale: 131072 | Skipped: 28
+Epoch 262 | Batch 200 | Avg Loss: 1.683816 | Grad Norm: 0.2595 | Scale: 131072 | Skipped: 28
+Epoch [263/300], Loss: 1.680784, Time: 29189.58s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch262.png
+Epoch 262 Complete | Loss: 1.680784
+Epoch 263 | Batch 0 | Avg Loss: 1.546232 | Grad Norm: 0.1873 | Scale: 131072 | Skipped: 28
+Epoch 263 | Batch 100 | Avg Loss: 1.689889 | Grad Norm: 0.5645 | Scale: 131072 | Skipped: 28
+Epoch 263 | Batch 200 | Avg Loss: 1.679728 | Grad Norm: 0.4408 | Scale: 131072 | Skipped: 28
+Epoch [264/300], Loss: 1.677762, Time: 29300.44s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch263.png
+Epoch 263 Complete | Loss: 1.677762
+Epoch 264 | Batch 0 | Avg Loss: 1.556867 | Grad Norm: 0.1674 | Scale: 131072 | Skipped: 28
+Epoch 264 | Batch 100 | Avg Loss: 1.667488 | Grad Norm: 1.4291 | Scale: 131072 | Skipped: 28
+Epoch 264 | Batch 200 | Avg Loss: 1.668310 | Grad Norm: 0.3313 | Scale: 131072 | Skipped: 28
+Epoch [265/300], Loss: 1.670060, Time: 29411.26s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch264.png
+Epoch 264 Complete | Loss: 1.670060
+Epoch 265 | Batch 0 | Avg Loss: 1.596667 | Grad Norm: 0.3744 | Scale: 131072 | Skipped: 28
+Epoch 265 | Batch 100 | Avg Loss: 1.671733 | Grad Norm: 0.3221 | Scale: 131072 | Skipped: 28
+Epoch 265 | Batch 200 | Avg Loss: 1.677810 | Grad Norm: 1.3902 | Scale: 131072 | Skipped: 28
+Epoch [266/300], Loss: 1.673593, Time: 29522.10s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch265.png
+Epoch 265 Complete | Loss: 1.673593
+Epoch 266 | Batch 0 | Avg Loss: 1.617264 | Grad Norm: 0.1328 | Scale: 131072 | Skipped: 28
+Epoch 266 | Batch 100 | Avg Loss: 1.662716 | Grad Norm: 0.1593 | Scale: 131072 | Skipped: 28
+Epoch 266 | Batch 200 | Avg Loss: 1.665149 | Grad Norm: 0.1927 | Scale: 131072 | Skipped: 28
+Epoch [267/300], Loss: 1.662473, Time: 29632.95s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch266.png
+Epoch 266 Complete | Loss: 1.662473
+Epoch 267 | Batch 0 | Avg Loss: 1.596647 | Grad Norm: 0.5005 | Scale: 131072 | Skipped: 28
+Epoch 267 | Batch 100 | Avg Loss: 1.677977 | Grad Norm: 0.1890 | Scale: 131072 | Skipped: 28
+Epoch 267 | Batch 200 | Avg Loss: 1.679622 | Grad Norm: 0.5351 | Scale: 131072 | Skipped: 28
+Epoch [268/300], Loss: 1.679732, Time: 29743.75s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch267.png
+Epoch 267 Complete | Loss: 1.679732
+Epoch 268 | Batch 0 | Avg Loss: 1.612353 | Grad Norm: 0.2043 | Scale: 131072 | Skipped: 28
+Epoch 268 | Batch 100 | Avg Loss: 1.678994 | Grad Norm: 0.2137 | Scale: 131072 | Skipped: 28
+Epoch 268 | Batch 200 | Avg Loss: 1.672884 | Grad Norm: 0.7622 | Scale: 131072 | Skipped: 28
+Epoch [269/300], Loss: 1.675061, Time: 29854.99s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch268.png
+Epoch 268 Complete | Loss: 1.675061
+Epoch 269 | Batch 0 | Avg Loss: 1.654823 | Grad Norm: 0.2916 | Scale: 131072 | Skipped: 28
+Epoch 269 | Batch 100 | Avg Loss: 1.668410 | Grad Norm: 0.7231 | Scale: 262144 | Skipped: 28
+Epoch 269 | Batch 200 | Avg Loss: 1.667812 | Grad Norm: 0.0987 | Scale: 262144 | Skipped: 28
+Epoch [270/300], Loss: 1.673775, Time: 29965.86s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_270.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch269.png
+Epoch 269 Complete | Loss: 1.673775
+Epoch 270 | Batch 0 | Avg Loss: 1.609005 | Grad Norm: 0.1222 | Scale: 65536 | Skipped: 30
+Epoch 270 | Batch 100 | Avg Loss: 1.665298 | Grad Norm: 0.2864 | Scale: 65536 | Skipped: 30
+Epoch 270 | Batch 200 | Avg Loss: 1.661717 | Grad Norm: 0.5471 | Scale: 65536 | Skipped: 30
+Epoch [271/300], Loss: 1.664822, Time: 30076.89s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch270.png
+Epoch 270 Complete | Loss: 1.664822
+Epoch 271 | Batch 0 | Avg Loss: 1.826325 | Grad Norm: 0.3967 | Scale: 65536 | Skipped: 30
+Epoch 271 | Batch 100 | Avg Loss: 1.659327 | Grad Norm: 0.1253 | Scale: 65536 | Skipped: 30
+Epoch 271 | Batch 200 | Avg Loss: 1.669546 | Grad Norm: 0.5041 | Scale: 65536 | Skipped: 30
+Epoch [272/300], Loss: 1.669219, Time: 30187.74s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch271.png
+Epoch 271 Complete | Loss: 1.669219
+Epoch 272 | Batch 0 | Avg Loss: 1.645830 | Grad Norm: 0.2388 | Scale: 65536 | Skipped: 30
+Epoch 272 | Batch 100 | Avg Loss: 1.666837 | Grad Norm: 1.5180 | Scale: 65536 | Skipped: 30
+Epoch 272 | Batch 200 | Avg Loss: 1.672203 | Grad Norm: 0.9945 | Scale: 65536 | Skipped: 30
+Epoch [273/300], Loss: 1.675097, Time: 30298.61s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch272.png
+Epoch 272 Complete | Loss: 1.675097
+Epoch 273 | Batch 0 | Avg Loss: 1.653986 | Grad Norm: 0.6275 | Scale: 65536 | Skipped: 30
+Epoch 273 | Batch 100 | Avg Loss: 1.663367 | Grad Norm: 0.2162 | Scale: 65536 | Skipped: 30
+Epoch 273 | Batch 200 | Avg Loss: 1.669582 | Grad Norm: 0.1694 | Scale: 65536 | Skipped: 30
+Epoch [274/300], Loss: 1.673447, Time: 30409.59s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch273.png
+Epoch 273 Complete | Loss: 1.673447
+Epoch 274 | Batch 0 | Avg Loss: 1.661426 | Grad Norm: 0.0885 | Scale: 65536 | Skipped: 30
+Epoch 274 | Batch 100 | Avg Loss: 1.659707 | Grad Norm: 0.7838 | Scale: 65536 | Skipped: 30
+Epoch 274 | Batch 200 | Avg Loss: 1.665838 | Grad Norm: 0.3149 | Scale: 65536 | Skipped: 30
+Epoch [275/300], Loss: 1.670019, Time: 30520.74s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch274.png
+Epoch 274 Complete | Loss: 1.670019
+Epoch 275 | Batch 0 | Avg Loss: 1.714407 | Grad Norm: 0.4839 | Scale: 65536 | Skipped: 30
+Epoch 275 | Batch 100 | Avg Loss: 1.671085 | Grad Norm: 0.4180 | Scale: 65536 | Skipped: 30
+Epoch 275 | Batch 200 | Avg Loss: 1.670324 | Grad Norm: 0.1881 | Scale: 65536 | Skipped: 30
+Epoch [276/300], Loss: 1.674429, Time: 30631.71s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch275.png
+Epoch 275 Complete | Loss: 1.674429
+Epoch 276 | Batch 0 | Avg Loss: 1.723794 | Grad Norm: 0.7259 | Scale: 65536 | Skipped: 30
+Epoch 276 | Batch 100 | Avg Loss: 1.662799 | Grad Norm: 0.5588 | Scale: 65536 | Skipped: 30
+Epoch 276 | Batch 200 | Avg Loss: 1.670172 | Grad Norm: 0.1919 | Scale: 65536 | Skipped: 30
+Epoch [277/300], Loss: 1.667713, Time: 30742.49s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch276.png
+Epoch 276 Complete | Loss: 1.667713
+Epoch 277 | Batch 0 | Avg Loss: 1.707380 | Grad Norm: 0.2057 | Scale: 65536 | Skipped: 30
+Epoch 277 | Batch 100 | Avg Loss: 1.673647 | Grad Norm: 0.2484 | Scale: 131072 | Skipped: 30
+Epoch 277 | Batch 200 | Avg Loss: 1.671928 | Grad Norm: 0.9082 | Scale: 131072 | Skipped: 30
+Epoch [278/300], Loss: 1.670663, Time: 30853.34s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch277.png
+Epoch 277 Complete | Loss: 1.670663
+Epoch 278 | Batch 0 | Avg Loss: 1.780408 | Grad Norm: 0.1906 | Scale: 131072 | Skipped: 30
+Epoch 278 | Batch 100 | Avg Loss: 1.702841 | Grad Norm: 0.2308 | Scale: 131072 | Skipped: 30
+Epoch 278 | Batch 200 | Avg Loss: 1.686835 | Grad Norm: 0.2070 | Scale: 131072 | Skipped: 30
+Epoch [279/300], Loss: 1.685175, Time: 30964.15s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch278.png
+Epoch 278 Complete | Loss: 1.685175
+Epoch 279 | Batch 0 | Avg Loss: 1.569214 | Grad Norm: 0.5042 | Scale: 131072 | Skipped: 30
+Epoch 279 | Batch 100 | Avg Loss: 1.670623 | Grad Norm: 0.6198 | Scale: 131072 | Skipped: 30
+Epoch 279 | Batch 200 | Avg Loss: 1.668127 | Grad Norm: 0.4007 | Scale: 131072 | Skipped: 30
+Epoch [280/300], Loss: 1.668001, Time: 31074.96s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_280.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch279.png
+Epoch 279 Complete | Loss: 1.668001
+Epoch 280 | Batch 0 | Avg Loss: 1.698397 | Grad Norm: 0.2309 | Scale: 131072 | Skipped: 30
+Epoch 280 | Batch 100 | Avg Loss: 1.673802 | Grad Norm: 0.2984 | Scale: 131072 | Skipped: 30
+Epoch 280 | Batch 200 | Avg Loss: 1.678497 | Grad Norm: 0.3818 | Scale: 131072 | Skipped: 30
+Epoch [281/300], Loss: 1.679990, Time: 31185.91s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch280.png
+Epoch 280 Complete | Loss: 1.679990
+Epoch 281 | Batch 0 | Avg Loss: 1.782738 | Grad Norm: 0.7882 | Scale: 131072 | Skipped: 30
+Epoch 281 | Batch 100 | Avg Loss: 1.659226 | Grad Norm: 3.0889 | Scale: 131072 | Skipped: 30
+Epoch 281 | Batch 200 | Avg Loss: 1.655518 | Grad Norm: 0.3761 | Scale: 131072 | Skipped: 30
+Epoch [282/300], Loss: 1.655493, Time: 31296.79s
+Saved best checkpoint: checkpoints/melcond_transformer_best.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch281.png
+Epoch 281 Complete | Loss: 1.655493
+Epoch 282 | Batch 0 | Avg Loss: 1.687143 | Grad Norm: 0.2327 | Scale: 131072 | Skipped: 30
+Epoch 282 | Batch 100 | Avg Loss: 1.673359 | Grad Norm: 0.4840 | Scale: 131072 | Skipped: 30
+Epoch 282 | Batch 200 | Avg Loss: 1.667187 | Grad Norm: 0.1413 | Scale: 131072 | Skipped: 30
+Epoch [283/300], Loss: 1.666392, Time: 31407.79s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch282.png
+Epoch 282 Complete | Loss: 1.666392
+Epoch 283 | Batch 0 | Avg Loss: 1.806407 | Grad Norm: 0.9604 | Scale: 131072 | Skipped: 30
+Epoch 283 | Batch 100 | Avg Loss: 1.680792 | Grad Norm: 0.1604 | Scale: 131072 | Skipped: 30
+Epoch 283 | Batch 200 | Avg Loss: 1.669687 | Grad Norm: 1.5395 | Scale: 131072 | Skipped: 30
+Epoch [284/300], Loss: 1.671086, Time: 31518.59s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch283.png
+Epoch 283 Complete | Loss: 1.671086
+Epoch 284 | Batch 0 | Avg Loss: 1.501052 | Grad Norm: 0.1142 | Scale: 131072 | Skipped: 30
+Epoch 284 | Batch 100 | Avg Loss: 1.672456 | Grad Norm: 0.2884 | Scale: 262144 | Skipped: 30
+Epoch 284 | Batch 200 | Avg Loss: 1.668920 | Grad Norm: 2.0191 | Scale: 262144 | Skipped: 30
+Epoch [285/300], Loss: 1.666718, Time: 31629.38s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch284.png
+Epoch 284 Complete | Loss: 1.666718
+Epoch 285 | Batch 0 | Avg Loss: 1.819861 | Grad Norm: 0.1964 | Scale: 131072 | Skipped: 31
+Epoch 285 | Batch 100 | Avg Loss: 1.670607 | Grad Norm: 0.1296 | Scale: 131072 | Skipped: 31
+Epoch 285 | Batch 200 | Avg Loss: 1.681488 | Grad Norm: 0.6125 | Scale: 131072 | Skipped: 31
+Epoch [286/300], Loss: 1.676072, Time: 31740.05s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch285.png
+Epoch 285 Complete | Loss: 1.676072
+Epoch 286 | Batch 0 | Avg Loss: 1.753880 | Grad Norm: 0.5228 | Scale: 131072 | Skipped: 31
+Epoch 286 | Batch 100 | Avg Loss: 1.658957 | Grad Norm: 0.6332 | Scale: 131072 | Skipped: 31
+Epoch 286 | Batch 200 | Avg Loss: 1.661445 | Grad Norm: 0.5490 | Scale: 131072 | Skipped: 31
+Epoch [287/300], Loss: 1.667328, Time: 31850.79s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch286.png
+Epoch 286 Complete | Loss: 1.667328
+Epoch 287 | Batch 0 | Avg Loss: 1.654166 | Grad Norm: 0.2695 | Scale: 131072 | Skipped: 31
+Epoch 287 | Batch 100 | Avg Loss: 1.665425 | Grad Norm: 0.6976 | Scale: 131072 | Skipped: 31
+Epoch 287 | Batch 200 | Avg Loss: 1.673198 | Grad Norm: 0.3909 | Scale: 131072 | Skipped: 31
+Epoch [288/300], Loss: 1.681642, Time: 31961.43s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch287.png
+Epoch 287 Complete | Loss: 1.681642
+Epoch 288 | Batch 0 | Avg Loss: 1.683491 | Grad Norm: 0.5781 | Scale: 131072 | Skipped: 31
+Epoch 288 | Batch 100 | Avg Loss: 1.683850 | Grad Norm: 0.2372 | Scale: 131072 | Skipped: 31
+Epoch 288 | Batch 200 | Avg Loss: 1.680566 | Grad Norm: 0.2167 | Scale: 131072 | Skipped: 31
+Epoch [289/300], Loss: 1.683491, Time: 32072.18s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch288.png
+Epoch 288 Complete | Loss: 1.683491
+Epoch 289 | Batch 0 | Avg Loss: 1.795614 | Grad Norm: 0.1540 | Scale: 131072 | Skipped: 31
+Epoch 289 | Batch 100 | Avg Loss: 1.671988 | Grad Norm: 0.3369 | Scale: 131072 | Skipped: 31
+Epoch 289 | Batch 200 | Avg Loss: 1.674933 | Grad Norm: 0.6342 | Scale: 131072 | Skipped: 31
+Epoch [290/300], Loss: 1.674747, Time: 32183.13s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_290.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch289.png
+Epoch 289 Complete | Loss: 1.674747
+Epoch 290 | Batch 0 | Avg Loss: 1.762648 | Grad Norm: 0.8528 | Scale: 131072 | Skipped: 31
+Epoch 290 | Batch 100 | Avg Loss: 1.671884 | Grad Norm: 0.5479 | Scale: 131072 | Skipped: 31
+Epoch 290 | Batch 200 | Avg Loss: 1.675732 | Grad Norm: 0.1407 | Scale: 131072 | Skipped: 31
+Epoch [291/300], Loss: 1.671975, Time: 32294.16s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch290.png
+Epoch 290 Complete | Loss: 1.671975
+Epoch 291 | Batch 0 | Avg Loss: 1.734190 | Grad Norm: 0.6821 | Scale: 131072 | Skipped: 31
+Epoch 291 | Batch 100 | Avg Loss: 1.671474 | Grad Norm: 0.5373 | Scale: 131072 | Skipped: 31
+Epoch 291 | Batch 200 | Avg Loss: 1.666295 | Grad Norm: 0.1613 | Scale: 131072 | Skipped: 31
+Epoch [292/300], Loss: 1.664696, Time: 32405.02s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch291.png
+Epoch 291 Complete | Loss: 1.664696
+Epoch 292 | Batch 0 | Avg Loss: 1.804162 | Grad Norm: 0.2312 | Scale: 262144 | Skipped: 31
+Epoch 292 | Batch 100 | Avg Loss: 1.676494 | Grad Norm: 0.3099 | Scale: 131072 | Skipped: 32
+Epoch 292 | Batch 200 | Avg Loss: 1.676355 | Grad Norm: 0.6517 | Scale: 131072 | Skipped: 32
+Epoch [293/300], Loss: 1.671844, Time: 32515.82s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch292.png
+Epoch 292 Complete | Loss: 1.671844
+Epoch 293 | Batch 0 | Avg Loss: 1.677043 | Grad Norm: 0.4790 | Scale: 131072 | Skipped: 32
+Epoch 293 | Batch 100 | Avg Loss: 1.679067 | Grad Norm: 0.1427 | Scale: 131072 | Skipped: 32
+Epoch 293 | Batch 200 | Avg Loss: 1.675090 | Grad Norm: 0.1255 | Scale: 131072 | Skipped: 32
+Epoch [294/300], Loss: 1.675422, Time: 32626.56s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch293.png
+Epoch 293 Complete | Loss: 1.675422
+Epoch 294 | Batch 0 | Avg Loss: 1.697548 | Grad Norm: 0.1846 | Scale: 131072 | Skipped: 32
+Epoch 294 | Batch 100 | Avg Loss: 1.681924 | Grad Norm: 0.1723 | Scale: 131072 | Skipped: 32
+Epoch 294 | Batch 200 | Avg Loss: 1.679046 | Grad Norm: 0.2789 | Scale: 131072 | Skipped: 32
+Epoch [295/300], Loss: 1.680292, Time: 32737.36s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch294.png
+Epoch 294 Complete | Loss: 1.680292
+Epoch 295 | Batch 0 | Avg Loss: 1.742093 | Grad Norm: 1.0680 | Scale: 131072 | Skipped: 32
+Epoch 295 | Batch 100 | Avg Loss: 1.669884 | Grad Norm: 0.2274 | Scale: 131072 | Skipped: 32
+Epoch 295 | Batch 200 | Avg Loss: 1.667419 | Grad Norm: 0.6580 | Scale: 131072 | Skipped: 32
+Epoch [296/300], Loss: 1.661997, Time: 32848.04s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch295.png
+Epoch 295 Complete | Loss: 1.661997
+Epoch 296 | Batch 0 | Avg Loss: 1.606666 | Grad Norm: 0.4354 | Scale: 131072 | Skipped: 32
+Epoch 296 | Batch 100 | Avg Loss: 1.685763 | Grad Norm: 0.1087 | Scale: 131072 | Skipped: 32
+Epoch 296 | Batch 200 | Avg Loss: 1.681081 | Grad Norm: 0.7168 | Scale: 131072 | Skipped: 32
+Epoch [297/300], Loss: 1.678694, Time: 32958.41s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch296.png
+Epoch 296 Complete | Loss: 1.678694
+Epoch 297 | Batch 0 | Avg Loss: 1.730972 | Grad Norm: 0.3693 | Scale: 131072 | Skipped: 32
+Epoch 297 | Batch 100 | Avg Loss: 1.670628 | Grad Norm: 0.3236 | Scale: 131072 | Skipped: 32
+Epoch 297 | Batch 200 | Avg Loss: 1.682117 | Grad Norm: 0.3322 | Scale: 131072 | Skipped: 32
+Epoch [298/300], Loss: 1.684757, Time: 33068.80s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch297.png
+Epoch 297 Complete | Loss: 1.684757
+Epoch 298 | Batch 0 | Avg Loss: 1.628940 | Grad Norm: 0.1232 | Scale: 131072 | Skipped: 32
+Epoch 298 | Batch 100 | Avg Loss: 1.674631 | Grad Norm: 0.8458 | Scale: 131072 | Skipped: 32
+Epoch 298 | Batch 200 | Avg Loss: 1.684483 | Grad Norm: 0.8476 | Scale: 131072 | Skipped: 32
+Epoch [299/300], Loss: 1.676734, Time: 33179.24s
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch298.png
+Epoch 298 Complete | Loss: 1.676734
+Epoch 299 | Batch 0 | Avg Loss: 1.768848 | Grad Norm: 0.1652 | Scale: 131072 | Skipped: 32
+Epoch 299 | Batch 100 | Avg Loss: 1.672351 | Grad Norm: 0.4184 | Scale: 262144 | Skipped: 32
+Epoch 299 | Batch 200 | Avg Loss: 1.679434 | Grad Norm: 0.3405 | Scale: 262144 | Skipped: 32
+Epoch [300/300], Loss: 1.676192, Time: 33289.66s
+Saved checkpoint: checkpoints/melcond_transformer_epoch_300.pth
+Saved plot to /home/hmuhammad/flow/plots/loss_20261117_224443_epoch299.png
+Epoch 299 Complete | Loss: 1.676192
+
+Training complete!
+Best loss: 1.655493
+Total skipped optimizer steps: 32
+Plots saved to: /home/hmuhammad/flow/plots

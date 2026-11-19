@@ -15,7 +15,7 @@ if torch.cuda.is_available():
 else:
     device='cpu'
     print("using cpu")
-seqs = np.load("output_samples/mel_uncond_masked_20_100.npy") #[n_samples, seq_length]
+seqs = np.load("output_samples/mels_transformer_uncond_masked.npy") #[n_samples, seq_length]
 print("generated data shape",seqs.shape)
 gen_seqs=torch.from_numpy(copy.deepcopy(seqs)).to(device)
 
@@ -26,15 +26,15 @@ gen_seqs[mask_positions] = torch.randint(low=0, high=vocab_size, size=(mask_posi
     # 2 enhancer datasets, DeepFlyBrain_data.pkl and DeepMEL2_data.pkl 
 with open("/home/hmuhammad/flow/data/DeepMEL2_data.pkl", "rb") as f:            
     data = pickle.load(f)                                #dict with keys:['train_data','y_train','valid_data','y_valid','test_data', 'y_test']
-    train_data = data['valid_data']
+    train_data = data['test_data']
     print("real_data shape",train_data.shape)
-    y_train = data['y_valid']                                #numpy array (83726, 81) for DeepFlyBrain data, (70892, 47) for DeepMEL2 data,
+    y_train = data['y_test']                                #numpy array (83726, 81) for DeepFlyBrain data, (70892, 47) for DeepMEL2 data,
 
 seqs1 = torch.argmax(torch.from_numpy(copy.deepcopy(train_data)), dim=-1) #numpy array (83726, 500)
 clss = torch.argmax(torch.from_numpy(copy.deepcopy(y_train)), dim=-1 ) #numpy array (83726)
 print("label shape",clss.shape)
 total_sequences = len(seqs1)
-class_indices = torch.where(clss == 1)[0]
+class_indices = torch.where(clss == 0)[0]
 print("chosen label shape",class_indices.shape)
 random_indices = torch.randperm(total_sequences)[:10000]
 #random_seqs = seqs1[random_indices].to(device)
@@ -69,6 +69,12 @@ with torch.no_grad():
     gen_embs=cls_clean_model(gen_seqs,return_embedding=True)[1]
     #print("real embeddings",real_embs.shape)
     #print("gen embeddings",gen_embs.shape)
+
+
+def tr_sqrt_prod(s1, s2):   # use float64
+    w, V = torch.linalg.eigh(s1)
+    r = (V * w.clamp(min=0).sqrt()) @ V.T          # sqrt(s1)
+    return torch.linalg.eigvalsh(r @ s2 @ r).clamp(min=0).sqrt().sum()
 def sqrtm_torch(mat, eps=1e-6):
     """Matrix square root using eigen decomposition (Torch only)."""
     # Ensure symmetric
@@ -82,10 +88,11 @@ def sqrtm_torch(mat, eps=1e-6):
 
 def calculate_frechet_distance_torch(mu1, sigma1, mu2, sigma2, eps=1e-6):
     """Torch implementation of Frechet Distance."""
-    diff = mu1 - mu2
-    covmean = sqrtm_torch(sigma1 @ sigma2, eps=eps)
+    #diff = mu1 - mu2
+    #covmean = sqrtm_torch(sigma1 @ sigma2, eps=eps)
 
-    fid = diff.dot(diff) + torch.trace(sigma1) + torch.trace(sigma2) - 2 * torch.trace(covmean)
+    #fid = diff.dot(diff) + torch.trace(sigma1) + torch.trace(sigma2) - 2 * torch.trace(covmean)
+    fid = (mu1-mu2).pow(2).sum() + sigma1.trace() + sigma2.trace() - 2*tr_sqrt_prod(sigma1, sigma2)
     return fid
 
 def compute_fid_torch(real_embs, gen_embs, eps=1e-6):

@@ -1,8 +1,47 @@
-data/
+# Python & Jupyter
 __pycache__/
 *.pyc
+.ipynb_checkpoints/
+.vscode/
+
+# Data & Large Arrays
+data/
+*.npy
+*.fasta
+*.txt
+!requirements.txt
+
+# Model Checkpoints & Weights
 checkpoints/
+checkpoints_*/
+sei_proxy_jax_ckpt/
+*.pth
+*.ckpt
+
+# Experiment Tracking & Logs
+wandb/
+lightning_logs/
+tb_logs_*/
+*.log
+
+# Generated Outputs, Results & Plots
 plots/
+fbd_plots/
 output_samples/
+output_samples_*/
 outputs/
+output_dynamic_cfg/
+generated_data/
+eval_results_promoter/
+gc_kmer_results/
+metrics_results/
+motif_results/
+sei_scores_*/
+dirichlet_fb/
+dirichlet_mel/
+
+# Nested Repos / External Folders
 selene/
+MPRA-MNIST/
+gfnx/
+flow/
