@@ -45,3 +45,18 @@ selene/
 MPRA-MNIST/
 gfnx/
 flow/
+# Generated tables; commit the few that matter from results/
+*.csv
+!results/*.csv
+
+# Figures, arrays, weights
+*.png
+*.pdf
+*.npz
+*.pt
+*.safetensors
+!figures/final/*.pdf
+
+# Job output
+*.out
+*.err

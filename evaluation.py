@@ -15,7 +15,7 @@ if torch.cuda.is_available():
 else:
     device='cpu'
     print("using cpu")
-seqs = np.load("output_samples/mels_transformer_uncond_masked.npy") #[n_samples, seq_length]
+seqs = np.load("output_samples/mel_uncond_masked_50.npy") #[n_samples, seq_length]
 print("generated data shape",seqs.shape)
 gen_seqs=torch.from_numpy(copy.deepcopy(seqs)).to(device)
 

@@ -81,7 +81,7 @@ def main(cfg: DictConfig):
     cfg.model.vocab_size += added_token
     seq_length=cfg.dataset.seq_length 
         
-    checkpoint_path = "/home/hmuhammad/flow/checkpoints/melbig_transformer_best.pth"
+    checkpoint_path = "/home/hmuhammad/flow/checkpoints/uncond_masked_deepmel_epoch_1450.pth"
     checkpoint = torch.load(checkpoint_path, map_location=torch.device(device),weights_only=False)
 
     # 2. Initialize your model architecture first (must match original)
@@ -102,7 +102,7 @@ def main(cfg: DictConfig):
 
     wrapped_probability_denoiser = WrappedModel1(probability_denoiser)
     solver = MixtureDiscreteEulerSolver(model=wrapped_probability_denoiser, path=path, vocabulary_size=cfg.model.vocab_size)
-    nfe = 100
+    nfe = 50
     step_size = 1 / nfe
 
     safe_sampling = True
@@ -165,7 +165,7 @@ def main(cfg: DictConfig):
     os.makedirs("output_samples", exist_ok=True)
 
     np.save(
-        "output_samples/mels_transformer_uncond_masked.npy",
+        "output_samples/mel_uncond_masked_50.npy",
         final_seqs
     )
 

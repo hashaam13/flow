@@ -27,7 +27,7 @@ else:
 # Configuration
 # ============================================================
 
-GENERATED_DIR = "dirichlet_fb"
+GENERATED_DIR = "output_samples"
 
 REAL_DATA_PATH = (
     "/home/hmuhammad/flow/data/DeepFlyBrain_data.pkl"
@@ -40,18 +40,16 @@ CHECKPOINT_PATH = (
 )
 
 classes = [1, 2, 3, 4, 5]
-cfg_scales = [1, 3, 5, 7]
+cfg_scales = [1, 2, 3, 5, 7]
 
-n_real_per_class = 1000
+n_real_per_class = 100
 
 filename_template = (
-    "dirichlet_fb_cond_"
-    "cls{class_label}_"
-    "cfg{cfg_scale}"
+    "flybrain_cond_uniform_2000_"
+    "class{class_label}_"
+    "cfg{cfg_scale}_1000"
     ".npy"
 )
-
-
 # ============================================================
 # Load real data
 # ============================================================
@@ -61,8 +59,8 @@ print("\nLoading real DeepFlyBrain data...")
 with open(REAL_DATA_PATH, "rb") as f:
     data = pickle.load(f)
 
-train_data = data["train_data"]
-y_train = data["y_train"]
+train_data = data["test_data"]
+y_train = data["y_test"]
 
 print("Real data shape:", train_data.shape)
 print("Labels shape:", y_train.shape)

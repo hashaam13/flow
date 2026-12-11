@@ -61,7 +61,7 @@ def main(cfg: DictConfig):
 
     # ---------------- checkpoint (override with ckpt_path=... on the CLI) ----------------
     checkpoint_path = cfg.get(
-        "ckpt_path", "/home/hmuhammad/flow/checkpoints/bcast_uniform_flybrain_epoch_3000.pth"
+        "ckpt_path", "/home/hmuhammad/flow/checkpoints/concat_uniform_flybrain_epoch_3000.pth"
     )
     checkpoint = torch.load(checkpoint_path, map_location=torch.device(device), weights_only=False)
 
@@ -75,7 +75,7 @@ def main(cfg: DictConfig):
         p_dropout=0,
         num_classes=cfg.dataset.num_classes,
         seq_length=seq_length,
-        cond_mode=cfg.model.get("cond_mode", "broadcast"),
+        cond_mode=cfg.model.get("cond_mode", "positional"),
         cond_dim=cfg.model.get("cond_dim_concat", 8),
         cond_channels=cfg.model.get("cond_channels", 1),
     ).to(device)
