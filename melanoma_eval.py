@@ -26,7 +26,7 @@ else:
 # Configuration
 # ============================================================
 
-GENERATED_DIR = "output_dynamic_cfg"
+GENERATED_DIR = "output_samples"
 
 REAL_DATA_PATH = (
     "/home/hmuhammad/flow/data/DeepMEL2_data.pkl"
@@ -39,16 +39,16 @@ CHECKPOINT_PATH = (
 )
 
 classes = [1, 2, 3, 4, 5]
-cfg_scales = [1.5,2,2.5]
+cfg_scales = [0,1,3,5,7]
 
 n_real_per_class = 1000
 
 # Generated filenames from the previous script
 filename_template = (
-    "melanoma_uniform_2000"
+    "melanoma_cond_uniform_2000_"
     "class{class_label}_"
-    "cfg{cfg_scale}_"
-    "1000.npy"
+    "cfg{cfg_scale}_1000"
+    ".npy"
 )
 
 

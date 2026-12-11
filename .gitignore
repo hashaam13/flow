@@ -45,3 +45,29 @@ selene/
 MPRA-MNIST/
 gfnx/
 flow/
+# Generated tables; commit the few that matter from results/
+*.csv
+!results/*.csv
+alphafold_*.json
+# Figures, arrays, weights
+*.png
+*.pdf
+*.npz
+*.pt
+*.safetensors
+!figures/final/*.pdf
+
+# Job output
+*.out
+*.err
+# Other projects / scratch (not part of the DFM paper)
+alphafold_*.json
+alphafold_json.py
+gflow_*.py
+rand_dna.py
+rename.py
+some.py
+simple_flow.py
+top_scores_hist*
+mutation_experiment.*
+label_structure.py

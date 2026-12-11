@@ -41,14 +41,28 @@ seifeatures = pd.read_csv('data/promoter_design/target.sei.names', sep='|', head
 
 # Load SEI model
 sei = NonStrandSpecific(Sei(4096, 21907))
-sei.load_state_dict(torch.load('data/promoter_design/best.sei.model.pth.tar', map_location=device)['state_dict'])
+checkpoint = torch.load(
+    'data/promoter_design/best.sei.model.pth.tar',
+    map_location=device,
+    weights_only=False
+)
+
+state_dict = checkpoint['state_dict']
+
+# Remove DataParallel prefix
+state_dict = {
+    k.replace('module.', '', 1) if k.startswith('module.') else k: v
+    for k, v in state_dict.items()
+}
+
+sei.load_state_dict(state_dict)
 sei.to(device)
 sei.eval()
 
 # Load your generated samples
 test_ds = PromoterDataset(split="test", n_tsses=100000, rand_offset=0) #pytorch dataset object, 7497 sequences for test
-test_loader = DataLoader(test_ds, batch_size=256, shuffle=True, num_workers=4, pin_memory=True,persistent_workers=True,prefetch_factor=4)
-allsamples = np.load('allsamples.npy')  # shape: (5, 7497, 1024)
+test_loader = DataLoader(test_ds, batch_size=256, shuffle=False, num_workers=4, pin_memory=True,persistent_workers=True,prefetch_factor=4)
+allsamples = np.load('/home/hmuhammad/flow/allsample_trans_600.npy')  # shape: (5, 7497, 1024)
 num_samples, num_seqs, seq_len = allsamples.shape
 
 batch_size = 128  # process SEI in batches to avoid memory issues
@@ -58,16 +72,32 @@ testsamples_pred = np.zeros(( num_seqs, 21907))
 with torch.no_grad():
     for j in range(num_samples):  # 5 independent generations
         for i in range(0, num_seqs, batch_size):
-            batch = allsamples[j, i:i+batch_size] # [Batch_size,seq_length]
-            batch_tensor = torch.FloatTensor(batch).to(device)
-            seq_pred_one_hot = torch.nn.functional.one_hot(batch, num_classes=4).float()
+            batch = torch.as_tensor(
+                allsamples[j, i:i+batch_size],
+                dtype=torch.long,
+                device=device
+            )
+
+            seq_pred_one_hot = torch.nn.functional.one_hot(batch, num_classes=5).float()[:, :, :4]
             sei_out = get_sei_profile(seq_pred_one_hot,seifeatures=seifeatures,sei=sei,device=device)
             allsamples_pred[j, i:i+batch_size] = sei_out
 
+    offset = 0
+
     for batch in test_loader:
-        seq_one_hot = batch[:,:,:4].to(device) #(B,1024,4)
-        sei_profile=get_sei_profile(seq_one_hot,seifeatures=seifeatures,sei=sei,device=device)
-        testsamples_pred=testsamples_pred+sei_profile
+        seq_one_hot = batch[:, :, :4].to(device)
+
+        sei_profile = get_sei_profile(
+            seq_one_hot,
+            seifeatures=seifeatures,
+            sei=sei,
+            device=device
+        )
+
+        batch_len = sei_profile.shape[0]
+        testsamples_pred[offset:offset + batch_len] = sei_profile
+
+        offset += batch_len
 
 # Compute H3K4me3 mean
 h3k4_idx = seifeatures[1].str.strip().values == 'H3K4me3'
@@ -80,6 +110,6 @@ acc = []
 for i in range(5):
     acc.append(((allsamples_pred_h3k4me3[i] - testseqs_pred_h3k4me3)**2).mean())
 mean_mse = np.mean(acc)
-stderr_mse = np.std(acc)/np.sqrt(4)
+stderr_mse = np.std(acc, ddof=1) / np.sqrt(5)
 
 print("Mean MSE:", mean_mse, "StdErr:", stderr_mse)

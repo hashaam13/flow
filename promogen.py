@@ -15,14 +15,14 @@ from torch.utils.data import DataLoader
 import math
 import numpy as np
 from models import MLP1, TransformerDenoiser
-from promoter_model import WrappedModel
+#from promoter_model import WrappedModel
 from model import Transformer
 from dna_model import CNNModel
 import hydra
 from omegaconf import DictConfig, OmegaConf
 from utils.promoter_dataset import PromoterDataset 
 from selene_sdk.utils import NonStrandSpecific
-from promoter_model import PromoterModel
+from promotor_model_trans import PromoterModel
 from utils.sei import Sei
 from utils.esm import upgrade_state_dict
 import pandas as pd
@@ -73,9 +73,15 @@ def main(cfg: DictConfig):
     scheduler = PolynomialConvexScheduler(n=2)
     path = MixtureDiscreteProbPath(scheduler=scheduler)
     seifeatures = pd.read_csv('data/promoter_design/target.sei.names', sep='|', header=None)
-    #class WrappedModel(ModelWrapper):
-    #    def forward(self, x: torch.Tensor, t: torch.Tensor, **extras):
-    #        return torch.softmax(self.model(x, t), dim=-1)
+    class MaskedWrappedModel(ModelWrapper):
+        def __init__(self, model, mask_token):
+            super().__init__(model)
+            self.mask_token = mask_token
+        def forward(self, x, t, **extras):
+            with torch.no_grad():
+                logits = self.model(x=x, t=t, signal=extras["label"]).float()
+                logits[..., self.mask_token] = -1e9
+                return torch.softmax(logits, dim=-1)
 
     if cfg.source_distribution == "uniform":
         added_token = 0
@@ -89,12 +95,12 @@ def main(cfg: DictConfig):
     cfg.model.vocab_size += added_token
     seq_length=1024
         
-    checkpoint_path = "/home/hmuhammad/flow/checkpoints/promoter_masked_epoch_500.pth"
+    checkpoint_path = "/home/hmuhammad/flow/checkpoints/promoter_masked5_epoch_600.pth"
     checkpoint = torch.load(checkpoint_path, map_location=torch.device(device),weights_only=False)
     probability_denoiser = PromoterModel(vocab_size=cfg.model.vocab_size).to(device)
     probability_denoiser.load_state_dict(checkpoint['model_state_dict'])
     probability_denoiser.eval()  # Set to evaluation mode
-    wrapped_probability_denoiser = WrappedModel(probability_denoiser)
+    wrapped_probability_denoiser =MaskedWrappedModel(probability_denoiser,4)
     solver = MixtureDiscreteEulerSolver(model=wrapped_probability_denoiser, path=path, vocabulary_size=cfg.model.vocab_size)
 
     sei = NonStrandSpecific(Sei(4096, 21907))
@@ -106,14 +112,14 @@ def main(cfg: DictConfig):
     step_size = 1 / nfe
 
     safe_sampling = True
-    batch_size = 256
+    batch_size = 1024
     dim = seq_length
     epsilon=1e-3
     n_plots = 9
     linspace_to_plot = torch.linspace(0,  1 - epsilon, n_plots)
 
     test_ds = PromoterDataset(split="test", n_tsses=100000, rand_offset=0) #pytorch dataset object, 7497 sequences for test
-    test_loader = DataLoader(test_ds, batch_size=cfg.train.batch_size, shuffle=True, num_workers=4, pin_memory=True,persistent_workers=True,prefetch_factor=4,generator=g,worker_init_fn=seed_worker)
+    test_loader = DataLoader(test_ds, batch_size=batch_size, shuffle=False, num_workers=4, pin_memory=True,persistent_workers=True,prefetch_factor=4,generator=g,worker_init_fn=seed_worker)
     num_batches = len(test_loader)
     print(num_batches)
     total_mse=0
@@ -123,7 +129,7 @@ def main(cfg: DictConfig):
         seq_one_hot = batch[:,:,:4].to(device) #(B,1024,4)
         seq = torch.argmax(seq_one_hot, dim=-1) # (B,1024)
         signal = batch[:, :, 4:5].to(device)
-        sei_profile=get_sei_profile(seq_one_hot,seifeatures=seifeatures,sei=sei,device=device)
+        #sei_profile=get_sei_profile(seq_one_hot,seifeatures=seifeatures,sei=sei,device=device)
         samples=[]
         for j in range(5):
             if cfg.source_distribution == "uniform":
@@ -142,7 +148,7 @@ def main(cfg: DictConfig):
         allsamples.append(samples)
     allsamples = np.concatenate(allsamples, axis=1)
     print(allsamples.shape)
-    np.save(arr=allsamples, file='allsamples.npy') #((5, 7497, 1024)
+    np.save(arr=allsamples, file='allsample_trans_600.npy') #((5, 7497, 1024)
 
 if __name__ == "__main__":
     main()

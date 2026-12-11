@@ -39,13 +39,13 @@ CHECKPOINT_PATH = (
 )
 
 classes = [1, 2, 3, 4, 5]
-cfg_scales = [1,1.5,2,2.5,3,5,7]
+cfg_scales = [1,1.5,2,3,5,7]
 
 n_real_per_class = 1000
 
 # Generated filenames from the previous script
 filename_template = (
-    "fbtrans_cond_uniform_3000_"
+    "flybrain_cond_uniform_2000_"
     #"_schedlinear_"
     "class{class_label}_"
     "cfg{cfg_scale}_"

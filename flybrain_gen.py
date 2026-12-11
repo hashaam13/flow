@@ -83,7 +83,7 @@ def main(cfg: DictConfig):
     # ---------------------------------------------------------
     checkpoint_path = (
         "/home/hmuhammad/flow/checkpoints/"
-        "fbcond_transformer_best.pth"
+        "cond_uniform_flybrain_epoch_2000.pth"
     )
 
     checkpoint = torch.load(
@@ -150,7 +150,7 @@ def main(cfg: DictConfig):
     # ---------------------------------------------------------
     # Sampling parameters
     # ---------------------------------------------------------
-    nfe = 100
+    nfe = 50
     step_size = 1 / nfe
 
     epsilon = 1e-3
@@ -159,10 +159,10 @@ def main(cfg: DictConfig):
     n_samples = 1000
 
     # Classes to generate
-    classes = [1, 2, 3, 4, 5]
+    classes = [1, 2,3,4,5]
 
     # CFG scales to generate
-    cfg_scales = [1,1.5,2,2.5,3,5,7]
+    cfg_scales = [0]
 
     # Output directory
     output_dir = "output_samples"
@@ -279,7 +279,7 @@ def main(cfg: DictConfig):
                 # -------------------------------------------------
                 output_path = os.path.join(
                     output_dir,
-                    f"fbtrans_cond_uniform_3000_"
+                    f"fb_cond_uniform_2000_50_"
                     f"class{class_label}_"
                     f"cfg{cfg_scale}_"
                     f"{n_samples}.npy"

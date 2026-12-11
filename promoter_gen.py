@@ -21,7 +21,7 @@ import hydra
 from omegaconf import DictConfig, OmegaConf
 from utils.promoter_dataset import PromoterDataset 
 from selene_sdk.utils import NonStrandSpecific
-from promoter_model import PromoterModel
+from promotor_model_trans import PromoterModel
 from utils.sei import Sei
 from utils.esm import upgrade_state_dict
 import pandas as pd
@@ -75,7 +75,7 @@ def main(cfg: DictConfig):
     cfg.model.vocab_size += added_token
     seq_length=1024
         
-    checkpoint_path = "/home/hmuhammad/flow/checkpoints/promoter_masked_epoch_500.pth"
+    checkpoint_path = "/home/hmuhammad/flow/checkpoints/promoter_masked3_epoch_30.pth"
     checkpoint = torch.load(checkpoint_path, map_location=torch.device(device),weights_only=False)
     probability_denoiser = PromoterModel(vocab_size=cfg.model.vocab_size).to(device)
     probability_denoiser.load_state_dict(checkpoint['model_state_dict'])

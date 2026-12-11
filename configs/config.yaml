@@ -4,17 +4,16 @@ defaults:
 
 # Training settings
 train:
-  batch_size: 256
-  lr: 5e-4
-  epochs: 300
-  warmup: 500
+  batch_size: 128
+  lr: 2e-4
+  epochs: 600
+  warmup: 2000
   clip_grad: true
   save_dir: "/home/hmuhammad/flow/data"
   plot_dir: "/home/hmuhammad/flow/plots"
   classifier_free_guidance: true
-
 # General settings
 device: "cuda:0"
 seed: 42
-epsilon: 1e-3
+epsilon: 1e-2
 source_distribution: "uniform"  # "mask or uniform"
