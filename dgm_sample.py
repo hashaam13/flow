@@ -44,6 +44,10 @@ def main():
     ap.add_argument("--seeds", type=int, nargs="+", default=[0])
     ap.add_argument("--out_dir", required=True)
     ap.add_argument("--tag", default="")
+    ap.add_argument("--guidance_space", choices=["logit", "prob"], default="logit",
+                    help="logit = current behaviour; prob = Eq.(9) of the manuscript")
+    ap.add_argument("--repair", choices=["clamp", "project"], default="clamp",
+                    help="how to return to the simplex when gamma>1 pushes off it (prob space only)")
     ap.add_argument("--device", default="cuda:0" if torch.cuda.is_available() else "cpu")
     a = ap.parse_args()
 
@@ -53,8 +57,13 @@ def main():
     path = MixtureDiscreteProbPath(scheduler=PolynomialConvexScheduler(n=2))
 
     if a.mode == "cfg":
-        from models import WrappedModel  # your wrapper: uncond + w * (cond - uncond), softmax
-        settings = [(f"cfg{s}", dict(cfg_scale=s), WrappedModel(base)) for s in a.cfg_scales]
+        from guidance import GuidedWrapper  # space="logit" == models.WrappedModel; "prob" == Eq.(9)
+        # tag keeps prob-space samples from colliding with existing cfg<scale> files
+        ptag = "cfgp" if a.repair == "clamp" else "cfgpproj"
+        settings = [((f"cfg{s}" if a.guidance_space == "logit" else f"{ptag}{s}"),
+                     dict(cfg_scale=s),
+                     GuidedWrapper(base, space=a.guidance_space, repair=a.repair))
+                    for s in a.cfg_scales]
     else:
         guide, ck = load_guidance_net(a.h_ckpt, dev)
         gamma_tag = f"g{ck['args']['gamma']:g}"
@@ -88,6 +97,9 @@ def main():
                     np.save(fn, x.cpu().numpy())
                     w.writerow([fn, a.mode, param, c, seed, a.n_samples])
                     mf.flush()
+                    if a.mode == "cfg":
+                        print("  " + wrapped.report())
+                        wrapped.left_simplex = wrapped.calls = 0  # per-run stats
                     print(f"class {c} {param} seed {seed}: {time.time() - t0:.0f}s -> {fn}")
 
 
