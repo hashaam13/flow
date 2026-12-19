@@ -9,6 +9,8 @@ train:
   epochs: 600
   warmup: 2000
   clip_grad: true
+  ema_decay: 0.999     # EMA of weights; checkpoints store the EMA weights
+  lr_final_frac: 0.01  # cosine decay from lr to lr*frac after warmup
   save_dir: "data"
   plot_dir: "plots"
   classifier_free_guidance: true

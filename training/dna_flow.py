@@ -203,6 +203,32 @@ def main(cfg: DictConfig):
         lr=lr
     )
 
+    # Exponential moving average of the weights. Samples and checkpoints use
+    # the EMA weights; without it FBD swings by 20-40 between neighbouring
+    # checkpoints (melanoma, constant lr, no averaging).
+    ema_decay = float(cfg.train.get("ema_decay", 0.999))
+    lr_final_frac = float(cfg.train.get("lr_final_frac", 0.01))
+    base_model = (
+        probability_denoiser.module
+        if isinstance(probability_denoiser, DataParallel)
+        else probability_denoiser
+    )
+    ema_model = copy.deepcopy(base_model).eval()
+    for p_ in ema_model.parameters():
+        p_.requires_grad_(False)
+
+    @torch.no_grad()
+    def ema_update(step):
+        d = min(ema_decay, (1.0 + step) / (10.0 + step))
+        for k, v in base_model.state_dict().items():
+            e = ema_model.state_dict()[k]
+            if v.dtype.is_floating_point:
+                e.lerp_(v, 1.0 - d)
+            else:
+                e.copy_(v)
+
+    total_steps = epochs * len(dataloader)
+
     # FP16 requires gradient scaling.
     scaler = torch.amp.GradScaler(
         "cuda",
@@ -324,15 +350,15 @@ def main(cfg: DictConfig):
             # Learning-rate warmup
             # --------------------------------------------------
 
-            if warmup > 0:
+            if n_iter <= warmup:
+                current_lr = lr * n_iter / max(warmup, 1)
+            else:
+                prog = (n_iter - warmup) / max(total_steps - warmup, 1)
+                cos = 0.5 * (1.0 + math.cos(math.pi * min(prog, 1.0)))
+                current_lr = lr * (lr_final_frac + (1.0 - lr_final_frac) * cos)
 
-                current_lr = lr * min(
-                    n_iter / warmup,
-                    1.0
-                )
-
-                for group in optimizer.param_groups:
-                    group["lr"] = current_lr
+            for group in optimizer.param_groups:
+                group["lr"] = current_lr
 
             # --------------------------------------------------
             # Backward pass with gradient scaling
@@ -369,6 +395,8 @@ def main(cfg: DictConfig):
 
             if new_scale < old_scale:
                 skipped_steps += 1
+            else:
+                ema_update(n_iter)
 
             epoch_loss += loss.detach().item()
 
@@ -416,7 +444,8 @@ def main(cfg: DictConfig):
 
         checkpoint = {
             "epoch": epoch + 1,
-            "model_state_dict": model_to_save.state_dict(),
+            "model_state_dict": ema_model.state_dict(),
+            "raw_state_dict": model_to_save.state_dict(),
             "optimizer_state_dict": optimizer.state_dict(),
             "scaler_state_dict": scaler.state_dict(),
             "loss": avg_epoch_loss,
