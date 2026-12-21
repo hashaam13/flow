@@ -233,6 +233,12 @@ def main(cfg: DictConfig):
 
     total_steps = epochs * len(dataloader)
 
+    # Checkpoint names: <dataset>_<model>_<source>, e.g. deepmel2_cnn_uniform
+    ckpt_prefix = (
+        f"{cfg.dataset.name.lower()}_{cfg.model.name.lower()}"
+        f"_{cfg.source_distribution}"
+    )
+
     # FP16 requires gradient scaling.
     scaler = torch.amp.GradScaler(
         "cuda",
@@ -450,7 +456,7 @@ def main(cfg: DictConfig):
 
         latest_path = os.path.join(
             checkpoint_dir,
-            "melcond_transformer_latest.pth"
+            f"{ckpt_prefix}_latest.pth"
         )
 
         torch.save(checkpoint, latest_path)
@@ -465,7 +471,7 @@ def main(cfg: DictConfig):
 
             best_path = os.path.join(
                 checkpoint_dir,
-                "melcond_transformer_best.pth"
+                f"{ckpt_prefix}_best.pth"
             )
 
             torch.save(checkpoint, best_path)
@@ -480,7 +486,7 @@ def main(cfg: DictConfig):
 
             periodic_path = os.path.join(
                 checkpoint_dir,
-                f"melcond_transformer_epoch_{epoch + 1}.pth"
+                f"{ckpt_prefix}_epoch_{epoch + 1}.pth"
             )
 
             torch.save(checkpoint, periodic_path)
