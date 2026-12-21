@@ -10,6 +10,7 @@ train:
   warmup: 2000
   clip_grad: true
   ema_decay: 0.999     # EMA of weights; checkpoints store the EMA weights
+  resume: null         # path to a checkpoint to continue from
   lr_final_frac: 0.01  # cosine decay from lr to lr*frac after warmup
   save_dir: "data"
   plot_dir: "plots"

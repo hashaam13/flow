@@ -261,12 +261,26 @@ def main(cfg: DictConfig):
     start_time = time.time()
     n_iter = 0
     skipped_steps = 0
+    start_epoch = 0
+
+    # Resume: train.resume=<checkpoint>. Restores raw weights, EMA weights,
+    # optimizer, grad scaler, and the position in the lr schedule.
+    resume = cfg.train.get("resume", None)
+    if resume:
+        ck = torch.load(resume, map_location=device)
+        base_model.load_state_dict(ck["raw_state_dict"])
+        ema_model.load_state_dict(ck["model_state_dict"])
+        optimizer.load_state_dict(ck["optimizer_state_dict"])
+        scaler.load_state_dict(ck["scaler_state_dict"])
+        start_epoch = ck["epoch"]
+        n_iter = start_epoch * len(dataloader)
+        print(f"Resumed from {resume} at epoch {start_epoch}")
 
     # --------------------------------------------------
     # Training
     # --------------------------------------------------
 
-    for epoch in range(epochs):
+    for epoch in range(start_epoch, epochs):
 
         epoch_loss = 0.0
         probability_denoiser.train()
