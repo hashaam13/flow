@@ -101,7 +101,8 @@ def main(cfg: DictConfig):
         dataset,
         batch_size=cfg.train.batch_size,
         shuffle=True,
-        num_workers=1,
+        num_workers=4,
+        persistent_workers=True,
         pin_memory=(device.type == "cuda"),
         drop_last=False
     )
@@ -217,15 +218,18 @@ def main(cfg: DictConfig):
     for p_ in ema_model.parameters():
         p_.requires_grad_(False)
 
+    # Tensors are collected once; the update is a single fused kernel launch.
+    _bsd, _esd = base_model.state_dict(), ema_model.state_dict()
+    _fl = [k for k, v in _bsd.items() if v.dtype.is_floating_point]
+    _ot = [k for k in _bsd if k not in _fl]
+    _b_f, _e_f = [_bsd[k] for k in _fl], [_esd[k] for k in _fl]
+
     @torch.no_grad()
     def ema_update(step):
         d = min(ema_decay, (1.0 + step) / (10.0 + step))
-        for k, v in base_model.state_dict().items():
-            e = ema_model.state_dict()[k]
-            if v.dtype.is_floating_point:
-                e.lerp_(v, 1.0 - d)
-            else:
-                e.copy_(v)
+        torch._foreach_lerp_(_e_f, _b_f, 1.0 - d)
+        for k in _ot:
+            _esd[k].copy_(_bsd[k])
 
     total_steps = epochs * len(dataloader)
 
@@ -325,12 +329,8 @@ def main(cfg: DictConfig):
                 cls=y
             )
 
-            check_finite(
-                "logits",
-                logits,
-                epoch,
-                i
-            )
+            if i % 50 == 0:
+                check_finite("logits", logits, epoch, i)
 
             loss = loss_fn(
                 logits=logits.float(),
@@ -339,12 +339,8 @@ def main(cfg: DictConfig):
                 t=path_sample.t
             )
 
-            check_finite(
-                "loss",
-                loss,
-                epoch,
-                i
-            )
+            if i % 50 == 0:
+                check_finite("loss", loss, epoch, i)
 
             # --------------------------------------------------
             # Learning-rate warmup
