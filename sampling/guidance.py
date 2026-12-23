@@ -66,33 +66,56 @@ GEOMETRICALLY rather than linearly, and says explicitly that it does so because
 geometric interpolation "preserves the non-negativity of the rates by
 construction" -- the same simplex problem noted above, solved differently:
 
-    u~ = u_uncond^(1-w) * u_cond^w                                    (FLEXFLOW)
+    u~ = u_uncond^(1-w) * u_cond^w                          (FlexFlow Eq. 10)
 
-For y != x_t the mixture-path rate is u(y) = c * p(y), so the c factors out and
-this is a geometric mixture of the POSTERIORS. And a renormalised geometric
-mixture of two softmaxes is ALGEBRAICALLY IDENTICAL to logit extrapolation:
+Their rates are over edit operations, so they then split this in two and guide
+each part on its own:
+
+    lambda~ = lambda_cond^(1+w) * lambda_uncond^(-w)        (FlexFlow Eq. 11)
+    Q~      = Q_uncond^(1-w) * Q_cond^w                     (FlexFlow Eq. 12)
+
+lambda is the rate of acting at position i, Q the distribution over tokens
+given that it acts. Our setting has no edit operations: the mixture path fixes
+the exit rate at c = kappa_dot/(1-kappa) from the schedule, and the model
+predicts only the posterior. So Eq. 11 has no analogue here, and Eq. 12 is the
+part that transfers -- a geometric mixture of the posteriors.
+
+And a renormalised geometric mixture of two softmaxes is ALGEBRAICALLY
+IDENTICAL to logit extrapolation:
 
     (1-w) log p_u + w log p_c = (1-w)(l_u - Z_u) + w(l_c - Z_c)
                               = [l_u + w(l_c - l_u)] - const,
 
-and the constant dies on renormalisation. Verified to 4e-16 over w in
-{1,2,3,5,7}. So FlexFlow's rate CFG and the logit-space CFG in this file pick
-the SAME DIRECTION. They differ in one thing: FlexFlow does not renormalise, so
-the total exit rate is multiplied by sum_y p_u(y)^(1-w) p_c(y)^w, which for
-w > 1 explodes -- measured at 84x for w=2 and 6e16 for w=7 on random logits.
+and the constant dies on renormalisation. Verified to 3e-16 in float64 over
+w in {1,2,3,5,7}. So FlexFlow's token-distribution CFG and the logit-space CFG
+in this file pick the SAME DIRECTION, which is worth stating because the paper
+describes Eq. 12 as interpolating "the token distributions in probability
+space" -- it is logit extrapolation.
 
-That gives a clean taxonomy of discrete CFG, which is this file's point:
+That gives a taxonomy of discrete CFG with three operators but two directions,
+which is this file's point:
 
   space="logit"  normalised, exit rate preserved, posterior OVER-SHARPENED per
-                 step (entropy 0.117 at w=5 against 0.444 for "prob")
-  space="geom"   same direction as "logit"; exit rate INFLATED instead, so the
-                 chain transitions far faster than the schedule intends
+                 step (entropy 0.09 at w=5 against 0.34 for "prob")
+  space="geom"   Eq. 12. Renormalised it IS "logit"; kept so the identity is
+                 testable, and as the faithful reading of their Eq. 12
   space="prob"   a genuinely different direction (Eq. 9), exit rate preserved,
                  but leaves the simplex and needs a repair
 
-In continuous diffusion CFG has one natural form. In a CTMC it splits into at
-least these three, differing in direction and in total exit rate, and the
-literature has silently picked different ones without comparing them.
+In continuous diffusion CFG has one natural form. In a CTMC it splits into
+several, differing in direction and in what happens to the total exit rate, and
+the literature has picked different ones without comparing them.
+
+ON renorm=False
+---------------
+Eq. 12 as printed carries no explicit normaliser, and renorm=False reproduces
+that literally: the solver then sees an exit rate scaled by
+sum_y p_u^(1-w) p_c^w, which grows fast above w=1 (3.5x at w=2, 2.4e10 at w=7
+on standard-normal logits). This is NOT a criticism of FlexFlow and must not be
+reported as their behaviour. Their Q is defined as a normalised distribution
+over the vocabulary and the magnitude lives in Eq. 11, so the normaliser is
+implied; and their exit rate is set by Eq. 11 regardless. renorm=False is a
+diagnostic for what the omitted normaliser is worth, nothing more.
 
 PREDICTIONS THIS MAKES (both falsifiable with existing checkpoints)
 -------------------------------------------------------------------
@@ -137,7 +160,7 @@ class GuidedWrapper(ModelWrapper):
         assert repair in ("clamp", "project")
         self.space = space
         self.repair = repair
-        self.renorm = renorm       # "geom" only: True makes it identical to "logit"
+        self.renorm = renorm       # "geom": True == faithful Eq. 12, and == "logit"
         self.nfe_counter = 0
         self.left_simplex = 0      # position-steps where extrapolation went negative
         self.calls = 0
@@ -164,10 +187,10 @@ class GuidedWrapper(ModelWrapper):
                 self.exit_sum += float(tot.exp().clamp_max(1e30).sum())
                 self.exit_n += tot.numel()
                 if self.renorm:
-                    # provably == space="logit"; kept so the identity is testable
+                    # faithful Eq. 12, and provably == space="logit"
                     return torch.softmax(lg, dim=-1)
-                # faithful, unnormalised: the solver sees an inflated exit rate.
-                # Clamped only to keep a 2-hour run from turning into NaNs.
+                # literal Eq. 12 with no normaliser: a diagnostic, NOT FlexFlow's
+                # method (their exit rate is Eq. 11). Clamped to avoid NaNs.
                 return lg.exp().clamp_max(1.0e4)
 
             p_u = torch.softmax(l_u, dim=-1)
@@ -195,7 +218,8 @@ class GuidedWrapper(ModelWrapper):
             mean = self.exit_sum / self.exit_n
             return (f"guidance=geom renorm={self.renorm}  "
                     f"mean exit-rate factor {mean:.3g} "
-                    f"(1.0 would leave the schedule untouched)")
+                    f"(1.0 leaves the schedule untouched; with renorm=False this "
+                    f"is the omitted normaliser, not FlexFlow's exit rate)")
         if self.space == "prob" and self.calls:
             frac = 100.0 * self.left_simplex / self.calls
             return (f"guidance=prob repair={self.repair}  "

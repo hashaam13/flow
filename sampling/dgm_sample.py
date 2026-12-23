@@ -49,7 +49,9 @@ def main():
                     help="logit = current behaviour; prob = Eq.(9) of the manuscript")
     ap.add_argument("--renorm", action="store_true",
                     help="geom only: renormalise the geometric mixture. Provably "
-                         "identical to --guidance_space logit; use it to verify that.")
+                         "identical to --guidance_space logit; it is also the faithful "
+                         "reading of their Eq. 12, since their Q is a normalised "
+                         "distribution. Without it you get a diagnostic, not FlexFlow.")
     ap.add_argument("--repair", choices=["clamp", "project"], default="clamp",
                     help="how to return to the simplex when gamma>1 pushes off it (prob space only)")
     ap.add_argument("--device", default="cuda:0" if torch.cuda.is_available() else "cpu")
