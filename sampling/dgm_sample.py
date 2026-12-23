@@ -45,8 +45,11 @@ def main():
     ap.add_argument("--seeds", type=int, nargs="+", default=[0])
     ap.add_argument("--out_dir", required=True)
     ap.add_argument("--tag", default="")
-    ap.add_argument("--guidance_space", choices=["logit", "prob"], default="logit",
+    ap.add_argument("--guidance_space", choices=["logit", "prob", "geom"], default="logit",
                     help="logit = current behaviour; prob = Eq.(9) of the manuscript")
+    ap.add_argument("--renorm", action="store_true",
+                    help="geom only: renormalise the geometric mixture. Provably "
+                         "identical to --guidance_space logit; use it to verify that.")
     ap.add_argument("--repair", choices=["clamp", "project"], default="clamp",
                     help="how to return to the simplex when gamma>1 pushes off it (prob space only)")
     ap.add_argument("--device", default="cuda:0" if torch.cuda.is_available() else "cpu")
@@ -60,10 +63,13 @@ def main():
     if a.mode == "cfg":
         from sampling.guidance import GuidedWrapper  # space="logit" == models.WrappedModel; "prob" == Eq.(9)
         # tag keeps prob-space samples from colliding with existing cfg<scale> files
-        ptag = "cfgp" if a.repair == "clamp" else "cfgpproj"
-        settings = [((f"cfg{s}" if a.guidance_space == "logit" else f"{ptag}{s}"),
+        ptag = {"logit": "cfg",
+                "prob": "cfgp" if a.repair == "clamp" else "cfgpproj",
+                "geom": "cfgg" if not a.renorm else "cfggr"}[a.guidance_space]
+        settings = [(f"{ptag}{s}",
                      dict(cfg_scale=s),
-                     GuidedWrapper(base, space=a.guidance_space, repair=a.repair))
+                     GuidedWrapper(base, space=a.guidance_space, repair=a.repair,
+                                   renorm=a.renorm))
                     for s in a.cfg_scales]
     else:
         guide, ck = load_guidance_net(a.h_ckpt, dev)

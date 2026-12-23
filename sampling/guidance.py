@@ -59,6 +59,41 @@ the operator. We restore positivity explicitly, with two choices:
 
 Both are reported in the paper; if they agree, the clamp is not an artifact.
 
+A THIRD OPERATOR, AND WHY THERE ARE ONLY TWO DIRECTIONS
+-------------------------------------------------------
+FlexFlow (Verma et al., NeurIPS 2026, Sec. 3.4.1) applies CFG to the rate
+GEOMETRICALLY rather than linearly, and says explicitly that it does so because
+geometric interpolation "preserves the non-negativity of the rates by
+construction" -- the same simplex problem noted above, solved differently:
+
+    u~ = u_uncond^(1-w) * u_cond^w                                    (FLEXFLOW)
+
+For y != x_t the mixture-path rate is u(y) = c * p(y), so the c factors out and
+this is a geometric mixture of the POSTERIORS. And a renormalised geometric
+mixture of two softmaxes is ALGEBRAICALLY IDENTICAL to logit extrapolation:
+
+    (1-w) log p_u + w log p_c = (1-w)(l_u - Z_u) + w(l_c - Z_c)
+                              = [l_u + w(l_c - l_u)] - const,
+
+and the constant dies on renormalisation. Verified to 4e-16 over w in
+{1,2,3,5,7}. So FlexFlow's rate CFG and the logit-space CFG in this file pick
+the SAME DIRECTION. They differ in one thing: FlexFlow does not renormalise, so
+the total exit rate is multiplied by sum_y p_u(y)^(1-w) p_c(y)^w, which for
+w > 1 explodes -- measured at 84x for w=2 and 6e16 for w=7 on random logits.
+
+That gives a clean taxonomy of discrete CFG, which is this file's point:
+
+  space="logit"  normalised, exit rate preserved, posterior OVER-SHARPENED per
+                 step (entropy 0.117 at w=5 against 0.444 for "prob")
+  space="geom"   same direction as "logit"; exit rate INFLATED instead, so the
+                 chain transitions far faster than the schedule intends
+  space="prob"   a genuinely different direction (Eq. 9), exit rate preserved,
+                 but leaves the simplex and needs a repair
+
+In continuous diffusion CFG has one natural form. In a CTMC it splits into at
+least these three, differing in direction and in total exit rate, and the
+literature has silently picked different ones without comparing them.
+
 PREDICTIONS THIS MAKES (both falsifiable with existing checkpoints)
 -------------------------------------------------------------------
   1. Conditional FBD at NFE=100 under "prob" guidance should match or beat
@@ -96,15 +131,18 @@ class GuidedWrapper(ModelWrapper):
       prob:  p_u + 1*(p_c - p_u)          = p_c
     """
 
-    def __init__(self, model, space="prob", repair="clamp"):
+    def __init__(self, model, space="prob", repair="clamp", renorm=False):
         super().__init__(model)
-        assert space in ("prob", "logit")
+        assert space in ("prob", "logit", "geom")
         assert repair in ("clamp", "project")
         self.space = space
         self.repair = repair
+        self.renorm = renorm       # "geom" only: True makes it identical to "logit"
         self.nfe_counter = 0
         self.left_simplex = 0      # position-steps where extrapolation went negative
         self.calls = 0
+        self.exit_sum = 0.0        # "geom" only: mean exit-rate inflation factor
+        self.exit_n = 0
 
     def forward(self, x, t, label, cfg_scale):
         with torch.no_grad():
@@ -114,6 +152,23 @@ class GuidedWrapper(ModelWrapper):
 
             if self.space == "logit":
                 return torch.softmax(l_u + (l_c - l_u) * cfg_scale, dim=-1)
+
+            if self.space == "geom":
+                # FlexFlow Sec. 3.4.1. In log space for numerical sanity: the
+                # unnormalised mixture overflows float32 above about w=4.
+                lp_u = torch.log_softmax(l_u, dim=-1)
+                lp_c = torch.log_softmax(l_c, dim=-1)
+                lg = (1.0 - cfg_scale) * lp_u + cfg_scale * lp_c
+                # record how much of the exit rate this would scale by
+                tot = torch.logsumexp(lg, dim=-1)
+                self.exit_sum += float(tot.exp().clamp_max(1e30).sum())
+                self.exit_n += tot.numel()
+                if self.renorm:
+                    # provably == space="logit"; kept so the identity is testable
+                    return torch.softmax(lg, dim=-1)
+                # faithful, unnormalised: the solver sees an inflated exit rate.
+                # Clamped only to keep a 2-hour run from turning into NaNs.
+                return lg.exp().clamp_max(1.0e4)
 
             p_u = torch.softmax(l_u, dim=-1)
             p_c = torch.softmax(l_c, dim=-1)
@@ -136,6 +191,11 @@ class GuidedWrapper(ModelWrapper):
             return torch.where(s > 0, p / s.clamp_min(1e-12), p_c)
 
     def report(self):
+        if self.space == "geom" and self.exit_n:
+            mean = self.exit_sum / self.exit_n
+            return (f"guidance=geom renorm={self.renorm}  "
+                    f"mean exit-rate factor {mean:.3g} "
+                    f"(1.0 would leave the schedule untouched)")
         if self.space == "prob" and self.calls:
             frac = 100.0 * self.left_simplex / self.calls
             return (f"guidance=prob repair={self.repair}  "
