@@ -237,6 +237,7 @@ def main(cfg: DictConfig):
     ckpt_prefix = (
         f"{cfg.dataset.name.lower()}_{cfg.model.name.lower()}"
         f"_{cfg.source_distribution}"
+        f"_{'cond' if cfg.train.classifier_free_guidance else 'uncond'}"
     )
 
     # FP16 requires gradient scaling.
