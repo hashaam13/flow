@@ -97,12 +97,20 @@ def main(cfg: DictConfig):
 
     dataset = SequenceDataset(seqs, clss)
 
+    # Workers must fit the CPUs SLURM actually gave us: 4 workers on a
+    # 1-CPU allocation contend for one core and run slower than 1.
+    try:
+        _cpus = len(os.sched_getaffinity(0))
+    except AttributeError:
+        _cpus = os.cpu_count() or 1
+    _n_workers = int(cfg.train.get("num_workers", min(4, max(1, _cpus - 1))))
+
     dataloader = DataLoader(
         dataset,
         batch_size=cfg.train.batch_size,
         shuffle=True,
-        num_workers=4,
-        persistent_workers=True,
+        num_workers=_n_workers,
+        persistent_workers=_n_workers > 0,
         pin_memory=(device.type == "cuda"),
         drop_last=False
     )
