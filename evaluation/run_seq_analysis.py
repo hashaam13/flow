@@ -25,7 +25,13 @@ python evaluation/run_seq_analysis.py \
   --out_dir results/seq_analysis --only motif \
   --motif_db JASPAR2024_CORE_insects_non-redundant_pfms_meme.txt
 """
-import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+import sys, pathlib
+# The script's own directory goes on sys.path first, which shadows the
+# `evaluation` package with evaluation/evaluation.py and executes it on import.
+_here = pathlib.Path(__file__).resolve().parent
+sys.path[:] = [q for q in sys.path
+               if q and pathlib.Path(q).resolve() != _here]
+sys.path.insert(0, str(_here.parent))
 import argparse, os, shutil
 
 
