@@ -52,15 +52,19 @@ def sample_ckpt(ckpt, a, dev, cache_dir):
     missing = [c for c in a.classes
                if not os.path.exists(os.path.join(cache_dir, f"{tag}_class{c}.npy"))]
     if missing:
-        base = load_base_dfm(ckpt, dev, 4, a.base_hidden, a.base_stacks, a.num_classes)
+        vocab = 4 + (1 if a.source == "mask" else 0)
+        base = load_base_dfm(ckpt, dev, vocab, a.base_hidden, a.base_stacks, a.num_classes)
         path = MixtureDiscreteProbPath(scheduler=PolynomialConvexScheduler(n=2))
         wrapped = WrappedModel(base)
-        solver = MixtureDiscreteEulerSolver(model=wrapped, path=path, vocabulary_size=4)
+        solver = MixtureDiscreteEulerSolver(model=wrapped, path=path, vocabulary_size=vocab)
         grid = torch.tensor([0.0, 1.0 - a.epsilon], device=dev)
         for c in missing:
             torch.manual_seed(a.seed)
             np.random.seed(a.seed)
-            x0 = torch.randint(0, 4, (a.n_samples, a.seq_length), device=dev)
+            if a.source == "mask":
+                x0 = torch.full((a.n_samples, a.seq_length), 4, dtype=torch.long, device=dev)
+            else:
+                x0 = torch.randint(0, 4, (a.n_samples, a.seq_length), device=dev)
             y = torch.full((a.n_samples,), c, dtype=torch.long, device=dev)
             t0 = time.time()
             with torch.no_grad():
@@ -135,6 +139,8 @@ def main():
                     help="per class. 500 halves the sweep cost; FBD is n-sensitive, so keep it "
                          "fixed across checkpoints whatever you choose.")
     ap.add_argument("--nfe", type=int, default=100)
+    ap.add_argument("--source", choices=["uniform", "mask"], default="uniform",
+                    help="must match the checkpoint's training source distribution")
     ap.add_argument("--epsilon", type=float, default=1e-3)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out_dir", required=True, help="sample cache")

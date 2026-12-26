@@ -76,7 +76,8 @@ def main():
                 x0 = torch.randint(0, a.vocab_size, (b, a.seq_len), device=device)
             with torch.no_grad():
                 sol = solver.sample(x_init=x0, step_size=1.0 / a.nfe,
-                                    verbose=False, time_grid=torch.tensor([0.0, 1.0 - a.epsilon]))
+                                    verbose=False,
+                                    time_grid=torch.tensor([0.0, 1.0 - a.epsilon], device=device))
             out.append(sol.cpu().numpy())
             print(f"  seed {seed}: {start + b}/{a.n_samples}", flush=True)
         arr = np.concatenate(out, axis=0)

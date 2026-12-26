@@ -9,7 +9,7 @@
       --out_dir output_samples/dgm_exp
 
 Every run is appended to <out_dir>/manifest.csv, which dgm_eval.py reads.
-Sampler settings match your generation script: Euler, 100 steps, t in [0, 1-1e-3], uniform source.
+Sampler settings match your generation script: Euler, 100 steps, t in [0, 1-1e-3]; --source selects the source distribution.
 """
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))  # repo root, so `architectures`, `utils`, `sampling` import
 import argparse
@@ -52,6 +52,9 @@ def main():
                          "identical to --guidance_space logit; it is also the faithful "
                          "reading of their Eq. 12, since their Q is a normalised "
                          "distribution. Without it you get a diagnostic, not FlexFlow.")
+    ap.add_argument("--source", choices=["uniform", "mask"], default="uniform",
+                    help="must match the source distribution the checkpoint was trained with; "
+                         "mask adds one token to the model vocabulary and starts from all-mask")
     ap.add_argument("--repair", choices=["clamp", "project"], default="clamp",
                     help="how to return to the simplex when gamma>1 pushes off it (prob space only)")
     ap.add_argument("--device", default="cuda:0" if torch.cuda.is_available() else "cpu")
@@ -59,7 +62,8 @@ def main():
 
     dev = a.device
     os.makedirs(a.out_dir, exist_ok=True)
-    base = load_base_dfm(a.base_ckpt, dev, 4, a.base_hidden, a.base_stacks, a.num_classes)
+    vocab = 4 + (1 if a.source == "mask" else 0)   # mask source adds the mask token
+    base = load_base_dfm(a.base_ckpt, dev, vocab, a.base_hidden, a.base_stacks, a.num_classes)
     path = MixtureDiscreteProbPath(scheduler=PolynomialConvexScheduler(n=2))
 
     if a.mode == "cfg":
@@ -92,11 +96,15 @@ def main():
             w.writerow(["file", "mode", "param", "cls", "seed", "n"])
         for c in a.classes:
             for param, extras, wrapped in settings:
-                solver = MixtureDiscreteEulerSolver(model=wrapped, path=path, vocabulary_size=4)
+                solver = MixtureDiscreteEulerSolver(model=wrapped, path=path, vocabulary_size=vocab)
                 for seed in a.seeds:
                     torch.manual_seed(seed)
                     np.random.seed(seed)
-                    x_init = torch.randint(0, 4, (a.n_samples, a.seq_length), device=dev)
+                    if a.source == "mask":
+                        x_init = torch.full((a.n_samples, a.seq_length), 4,
+                                            dtype=torch.long, device=dev)
+                    else:
+                        x_init = torch.randint(0, 4, (a.n_samples, a.seq_length), device=dev)
                     y = torch.full((a.n_samples,), c, dtype=torch.long, device=dev)
                     t0 = time.time()
                     with torch.no_grad():
