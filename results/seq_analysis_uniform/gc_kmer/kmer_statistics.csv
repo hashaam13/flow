@@ -1,0 +1,13 @@
+dataset,k,JS_divergence,Pearson_r
+Melanoma Enhancer,1,0.001218,0.927416
+Fly Brain Enhancer,1,0.000711,0.999827
+Melanoma Enhancer,2,0.004415,0.999702
+Fly Brain Enhancer,2,0.00361,0.999647
+Melanoma Enhancer,3,0.008074,0.99948
+Fly Brain Enhancer,3,0.006273,0.999507
+Melanoma Enhancer,4,0.011739,0.999065
+Fly Brain Enhancer,4,0.009134,0.999181
+Melanoma Enhancer,5,0.01627,0.998032
+Fly Brain Enhancer,5,0.013108,0.99838
+Melanoma Enhancer,6,0.023007,0.995627
+Fly Brain Enhancer,6,0.019515,0.996291
