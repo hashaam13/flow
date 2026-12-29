@@ -71,3 +71,6 @@ simple_flow.py
 top_scores_hist*
 mutation_experiment.*
 label_structure.py
+results/**/fimo_runs/
+results/**/fastas/
+*.fa
