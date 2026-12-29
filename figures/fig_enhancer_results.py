@@ -51,23 +51,39 @@ def load_dirichlet(path):
 def fig_conditional(ds, mask_csv, uniform_csv, dir_csv, out):
     m, u, d = load_guided(mask_csv), load_guided(uniform_csv), load_dirichlet(dir_csv)
     classes = sorted({c for c, _ in m})
-    fig, axes = plt.subplots(1, len(classes), figsize=(3.1 * len(classes), 3.3), sharex=True)
-    for ax, c in zip(axes, classes):
+    ncol = 3
+    nrow = -(-len(classes) // ncol)
+    fig, axes = plt.subplots(nrow, ncol, figsize=(4.0 * ncol, 3.5 * nrow),
+                             sharex=False)
+    flat = axes.ravel()
+    for ax, c in zip(flat, classes):
         for data, lab, style in ((m, "DFM, masked", dict(color="#1f77b4", marker="o")),
                                  (u, "DFM, uniform", dict(color="#1f77b4", marker="s",
                                                           linestyle="--", alpha=.7)),
                                  (d, "Dirichlet FM", dict(color="#d62728", marker="^"))):
             xs = [g for g in GAMMAS if (c, g) in data]
-            ax.plot(xs, [data[(c, g)] for g in xs], ms=4, lw=1.4, label=lab, **style)
-        ax.axhline(FLOORS[ds][c], color="grey", lw=1, linestyle=":", label="real-data floor")
+            ax.plot(xs, [data[(c, g)] for g in xs], ms=6, lw=2, label=lab, **style)
+        ax.axhline(FLOORS[ds][c], color="grey", lw=1.2, linestyle=":",
+                   label="real-data floor")
         ax.set_yscale("log")
-        ax.set_title(f"Class {c}", fontsize=10)
-        ax.set_xlabel(r"guidance scale $\gamma$")
+        ax.set_title(f"Class {c}", fontsize=13)
+        ax.set_xlabel(r"guidance scale $\gamma$", fontsize=12)
         ax.set_xticks(GAMMAS)
+        ax.tick_params(labelsize=11)
         ax.grid(alpha=.25, which="both")
-    axes[0].set_ylabel("FBD")
-    axes[0].legend(fontsize=7, frameon=False)
-    fig.suptitle(f"{ds}: conditional FBD against guidance scale", fontsize=11)
+    for ax in axes[:, 0] if nrow > 1 else [flat[0]]:
+        ax.set_ylabel("FBD", fontsize=12)
+    # spare slots: one carries the legend, the rest are removed
+    spare = list(flat[len(classes):])
+    if spare:
+        h, l = flat[0].get_legend_handles_labels()
+        spare[0].axis("off")
+        spare[0].legend(h, l, fontsize=12, frameon=False, loc="center")
+        for ax in spare[1:]:
+            ax.remove()
+    else:
+        flat[0].legend(fontsize=10, frameon=False)
+    fig.suptitle(f"{ds}: conditional FBD against guidance scale", fontsize=14)
     fig.tight_layout()
     fig.savefig(out, dpi=300, bbox_inches="tight")
     print(f"  saved {out}")
