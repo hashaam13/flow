@@ -37,6 +37,10 @@ def main():
     ap.add_argument("--hiddenB", type=int, default=128)
     ap.add_argument("--num_classes", type=int, default=81)
     ap.add_argument("--out_csv", default=None)
+    ap.add_argument("--ref_csv", default=None,
+                    help="write the per-class real-data floor and real-sequence accuracy here. "
+                         "Defaults to <out_csv stem>_reference.csv when --out_csv is given. These "
+                         "values are reported in the paper, so they belong in a file, not only stdout.")
     ap.add_argument("--real_splits", nargs="+", default=["test"], choices=["train", "valid", "test"],
                     help="splits pooled into the real reference set; small classes need 'valid test' (see docstring)")
     ap.add_argument("--floor", action="store_true", help="also print the valid-vs-test real-data FBD floor per class")
@@ -108,6 +112,33 @@ def main():
             w.writeheader()
             w.writerows(out)
         print(f"wrote {a.out_csv}")
+
+    # reference rows: real-data floor and real-sequence accuracy, per class
+    ref_path = a.ref_csv or (a.out_csv.rsplit(".", 1)[0] + "_reference.csv" if a.out_csv else None)
+    if ref_path and (floors or real_cache):
+        ref_keys = (["cls", "n_floor", "fbd_legacy_floor", "fbd_fixed_floor",
+                     "n_real", "real_splits", "matched_n"]
+                    + [f"acc{k}_real" for k in clfs])
+        ref_rows = []
+        for c in sorted(set(floors) | set(real_cache)):
+            fl = floors.get(c)
+            rc = real_cache.get(c)
+            row = {"cls": c,
+                   "n_floor": fl[0] if fl else "",
+                   "fbd_legacy_floor": f"{fl[1]:.6f}" if fl else "",
+                   "fbd_fixed_floor": f"{fl[2]:.6f}" if fl else "",
+                   "n_real": rc["n"] if rc else "",
+                   "real_splits": "+".join(a.real_splits),
+                   "matched_n": int(bool(a.match_n))}
+            for k in clfs:
+                row[f"acc{k}_real"] = (
+                    f"{(rc[k][0].argmax(-1) == c - 1).float().mean().item():.6f}" if rc else "")
+            ref_rows.append(row)
+        with open(ref_path, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=ref_keys)
+            w.writeheader()
+            w.writerows(ref_rows)
+        print(f"wrote {ref_path}")
 
     # real-data reference accuracy
     if floors:
