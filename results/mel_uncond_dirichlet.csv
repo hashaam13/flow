@@ -1,0 +1,3 @@
+split,gen,n,masked_tokens,fbd_legacy,fbd_fixed
+train,dirichlet_mel_uncond1.npy,10000,0,5.658843994140625,5.544012721775346
+test,dirichlet_mel_uncond1.npy,9012,0,5.180389404296875,4.976960315239978

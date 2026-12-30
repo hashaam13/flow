@@ -1,0 +1,6 @@
+cls,n_floor,fbd_legacy_floor,fbd_fixed_floor,n_real,real_splits,matched_n,accA_real
+1,248,3.172836,2.478719,515,valid+test,1,0.227184
+2,232,4.602097,3.543312,495,valid+test,1,0.179798
+3,172,9.377106,8.127371,358,valid+test,1,0.000000
+4,274,1.589172,1.062359,549,valid+test,1,0.049180
+5,283,3.171478,2.404951,585,valid+test,1,0.104274
