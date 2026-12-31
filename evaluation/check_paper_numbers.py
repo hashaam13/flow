@@ -174,22 +174,43 @@ def main():
             want(f"floor {lab} cls{r['cls']}", f"{float(r['fbd_fixed_floor']):.2f}",
                  tex, "tab:cond_class", pat)
 
-    # ---- checkpoint stability --------------------------------------------
-    sweeps = {"old": ["ckpt_select_mel.csv", "ckpt_select_mel2.csv"],
-              "new uniform": ["ckpt_select_mel5.csv"],
-              "new mask mel": ["ckpt_select_mask_cond_mel.csv"],
-              "new mask fb": ["ckpt_select_mask_cond_fb.csv"]}
+    # ---- checkpoint sweeps ------------------------------------------------
+    # A reported sweep value must be the TEST FBD of the checkpoint chosen on
+    # the VALIDATION split (column our_rule_valid), never the minimum of the
+    # test column. Quoting the test minimum is selecting and reporting on the
+    # same split, which is the error this block exists to catch.
+    sweeps = {"old mel uniform": ["ckpt_select_mel.csv", "ckpt_select_mel2.csv"],
+              "new mel uniform": ["ckpt_select_mel5.csv"],
+              "new mel mask": ["ckpt_select_mask_cond_mel.csv"],
+              "new fb mask": ["ckpt_select_mask_cond_fb.csv"],
+              "new fb uniform": ["ckpt_select_fb3.csv"]}
     for lab, fs in sweeps.items():
-        vals = []
+        rs = []
         for f in fs:
-            rs = rows(R + f)
-            if rs:
-                vals += [float(x["test_report"]) for x in rs]
-        if not vals:
+            got = rows(R + f)
+            if got:
+                rs += got
+        if not rs:
             SKIP.append(f"sweep {lab}: files missing"); continue
-        want(f"sweep {lab} best", f"{min(vals):.2f}", tex)
-        if lab == "old":
-            want("sweep old worst", f"{max(vals):.2f}", tex)
+        if "our_rule_valid" not in rs[0]:
+            SKIP.append(f"sweep {lab}: no our_rule_valid column, cannot check selection")
+            continue
+        sel = min(rs, key=lambda x: float(x["our_rule_valid"]))
+        sel_test = float(sel["test_report"])
+        test_min = min(float(x["test_report"]) for x in rs)
+        want(f"sweep {lab} selected-on-valid test", f"{sel_test:.2f}", tex)
+        # Only a problem if the correct value is absent: the test minimum can
+        # legitimately appear as the end of a quoted spread, or coincide with
+        # an unrelated per-class value elsewhere in the paper.
+        if (abs(test_min - sel_test) > 5e-3
+                and f"{sel_test:.2f}" not in tex
+                and f"{test_min:.2f}" in tex):
+            BAD.append(f"sweep {lab}: the test-split minimum {test_min:.2f} "
+                       f"(epoch {min(rs, key=lambda x: float(x['test_report']))['epoch']}) appears in the "
+                       f"manuscript; the validation-selected value is {sel_test:.2f} "
+                       f"(epoch {sel['epoch']}) -- selecting on test")
+        if lab == "old mel uniform":
+            want("sweep old worst", f"{max(float(x['test_report']) for x in rs):.2f}", tex)
 
     # ---- sample sizes claimed in captions --------------------------------
     # A caption may only name an n that the table's own data actually uses.
