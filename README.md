@@ -124,9 +124,13 @@ sequences at the same sample size, which is what a perfect generator would score
 
 ### 4. Unconditional generation
 
+The unconditional models are reported at the final epoch (1000) with no checkpoint selection. This is
+deliberate: taking the last checkpoint blind cannot be accused of tuning on the evaluation metric, and
+the margin over the baselines is large enough that selection would not change the conclusion.
+
 ```bash
 python sampling/uncond_sample.py \
-  --ckpt checkpoints/deepmel2_cnn_mask_uncond_epoch_<N>.pth \
+  --ckpt checkpoints/deepmel2_cnn_mask_uncond_epoch_1000.pth \
   --source mask --nfe 100 --n_samples 10000 --seeds 0 1 2 3 4 \
   --hidden 128 --stacks 4 --out_prefix output_samples/mel_uncond_mask
 
